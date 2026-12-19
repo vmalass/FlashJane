@@ -10,13 +10,13 @@ const standalone =
   (navigator as Navigator & { standalone?: boolean }).standalone === true
 
 const context = standalone ? "l'app installée" : 'le navigateur'
-const MARK_KEY = 'recto:test-phase0'
+const MARK_KEY = 'flashjane:test-phase0'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
   <main class="card">
     <h1>Bonjour</h1>
-    <p class="lead">Recto est installé correctement si ce texte s'affiche sans barre d'adresse.</p>
+    <p class="lead">FlashJane est installé correctement si ce texte s'affiche sans barre d'adresse.</p>
     <dl class="facts">
       <dt>Ouvert depuis</dt><dd id="context"></dd>
       <dt>Version</dt><dd>${__APP_VERSION__}</dd>

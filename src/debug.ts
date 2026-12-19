@@ -1,7 +1,7 @@
 // Console Eruda pour déboguer sur iPhone sans Mac.
 // Activation : ouvrir le site avec ?debug=1 (mémorisé), désactivation avec ?debug=0.
 // En développement local (npm run dev), elle est toujours active.
-const FLAG = 'recto:debug'
+const FLAG = 'flashjane:debug'
 
 export function setupDebugConsole() {
   const param = new URLSearchParams(location.search).get('debug')

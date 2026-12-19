@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: 'prompt', // on affiche un bouton « Mettre à jour » au lieu de recharger en douce
       pwaAssets: { config: true },
       manifest: {
-        name: 'Recto',
-        short_name: 'Recto',
+        name: 'FlashJane',
+        short_name: 'FlashJane',
         description: 'Flashcards personnelles, hors ligne',
         lang: 'fr',
         display: 'standalone',
