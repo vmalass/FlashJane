@@ -5,10 +5,10 @@ import { speak, speechSupported, stopSpeaking } from '../speech'
 import { endOfDay, studyForAll, studyForDeck } from '../study'
 import { app, esc, navigate, plural } from '../ui'
 
-// Deux choix seulement (choix de Victor) : FSRS reçoit « Encore » (1) pour Raté et « Bien » (3) pour Su.
+// Deux choix seulement (choix de Victor) : FSRS reçoit « Encore » (1) pour « Je ne savais pas » et « Bien » (3) pour « I'm queen ».
 const BUTTONS: { rating: Rating; label: string; cls: string }[] = [
-  { rating: 1, label: 'Raté', cls: 'again' },
-  { rating: 3, label: 'Su', cls: 'good' },
+  { rating: 1, label: 'Je ne savais pas', cls: 'again' },
+  { rating: 3, label: "I'm queen 👑", cls: 'good' },
 ]
 
 const SWIPE_THRESHOLD = 90 // pixels
@@ -74,8 +74,8 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
         </div>
         <div class="card-stage">
           <div class="bristol" id="card" role="button" tabindex="0" aria-live="polite">
-            <span class="swipe-hint swipe-good">Su</span>
-            <span class="swipe-hint swipe-again">Raté</span>
+            <span class="swipe-hint swipe-good">I'm queen 👑</span>
+            <span class="swipe-hint swipe-again">Je ne savais pas</span>
             <span class="front">${esc(card.front)}${speakBtn('front')}</span>
             <span class="back" hidden>${esc(card.back)}${speakBtn('back')}</span>
             <span class="hint muted">Touche la carte pour la retourner</span>
@@ -125,7 +125,7 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
         ${b.label}<small>${formatInterval(next[b.rating] - now)}</small></button>`,
     ).join('')
     if (!hintShown) {
-      foot.insertAdjacentHTML('afterbegin', '<p class="swipe-tip muted">Astuce : glisse la carte à gauche (raté) ou à droite (su).</p>')
+      foot.insertAdjacentHTML('afterbegin', '<p class="swipe-tip muted">Astuce : glisse la carte à gauche (je ne savais pas) ou à droite (I\'m queen).</p>')
       localStorage.setItem('flashjane:swipe-hint', '1')
       hintShown = true
     }
@@ -134,7 +134,7 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     )
   }
 
-  /** Glisser la carte retournée : à droite = Su, à gauche = Raté. */
+  /** Glisser la carte retournée : à droite = I'm queen, à gauche = Je ne savais pas. */
   function setupSwipe(el: HTMLElement) {
     let startX = 0
     let startY = 0

@@ -35,7 +35,7 @@ export async function renderStats() {
         <div class="kv"><span>À revoir demain</span><strong>${s.dueTomorrow}</strong></div>
         <div class="kv"><span>Révisions au total</span><strong>${s.totalReviews}</strong></div>
       </section>
-      <p class="muted small-text">Une carte est « maîtrisée » quand FSRS estime que tu t'en souviendras encore dans 3 semaines (stabilité ≥ 21 jours). La réussite est la part des cartes sues. ${plural(cards.length, 'carte', 'cartes')} au total.</p>
+      <p class="muted small-text">Une carte est « maîtrisée » quand FSRS estime que tu t'en souviendras encore dans 3 semaines (stabilité ≥ 21 jours). La réussite est la part des réponses « I'm queen ». ${plural(cards.length, 'carte', 'cartes')} au total.</p>
     </main>
     ${tabBar('stats')}
   `
