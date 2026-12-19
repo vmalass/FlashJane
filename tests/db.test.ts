@@ -119,7 +119,7 @@ describe('set par défaut', () => {
     const { seedDefaults, DEFAULT_DECK_NAME } = await import('../src/defaults')
     await seedDefaults(db)
     await seedDefaults(db)
-    const decks = await db.decks.toArray()
+    const decks = (await db.decks.toArray()).sort((a, b) => a.name.localeCompare(b.name))
     expect(decks.map((d) => d.name)).toEqual([DEFAULT_DECK_NAME, 'Pays et capitales'])
     expect(await db.cards.where('deckId').equals(decks[0].id).count()).toBe(20)
     expect(await db.cards.where('deckId').equals(decks[1].id).count()).toBe(195)
