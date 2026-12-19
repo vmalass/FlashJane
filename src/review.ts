@@ -8,6 +8,7 @@ export class ReviewQueue {
   private pending: string[]
   private learning: { id: string; due: number }[] = []
   private graduated = 0
+  private last: string | undefined
   private readonly endOfDay: number
 
   constructor(cardIds: string[], endOfDay: number) {
@@ -16,25 +17,29 @@ export class ReviewQueue {
   }
 
   current(now: number): string | undefined {
-    const ready = this.learning.find((l) => l.due <= now)
+    // On évite de remontrer tout de suite la carte qui vient d'être notée, sauf si c'est la seule restante.
+    const others = this.learning.filter((l) => l.id !== this.last)
+    const ready = others.find((l) => l.due <= now)
     if (ready) return ready.id
     if (this.pending.length) return this.pending[0]
-    return this.learning[0]?.id
+    return (others[0] ?? this.learning[0])?.id
   }
 
   /** Copie de l'état, pour annuler une note. */
   snapshot() {
-    return { pending: [...this.pending], learning: this.learning.map((l) => ({ ...l })), graduated: this.graduated }
+    return { pending: [...this.pending], learning: this.learning.map((l) => ({ ...l })), graduated: this.graduated, last: this.last }
   }
 
   restore(snap: ReturnType<ReviewQueue['snapshot']>) {
     this.pending = [...snap.pending]
     this.learning = snap.learning.map((l) => ({ ...l }))
     this.graduated = snap.graduated
+    this.last = snap.last
   }
 
   /** Remet une carte en tête de file (après annulation de sa note). */
   putFirst(id: string) {
+    if (this.last === id) this.last = undefined
     this.pending = [id, ...this.pending.filter((x) => x !== id)]
     this.learning = this.learning.filter((l) => l.id !== id)
   }
@@ -53,6 +58,7 @@ export class ReviewQueue {
 
   /** Retire la carte notée ; elle revient dans la séance si sa prochaine date est aujourd'hui. */
   answer(id: string, nextDue: number) {
+    this.last = id
     this.pending = this.pending.filter((x) => x !== id)
     this.learning = this.learning.filter((l) => l.id !== id)
     if (nextDue <= this.endOfDay) {
