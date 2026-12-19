@@ -2,26 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { ReviewQueue, shuffle } from '../src/review'
 
 describe('ReviewQueue', () => {
-  it('termine après une bonne note par carte', () => {
-    const q = new ReviewQueue(['a', 'b', 'c'])
-    expect(q.current).toBe('a')
-    q.answer(3); q.answer(4); q.answer(2)
+  const END = 1_000_000
+  it('termine quand chaque carte a une prochaine date après aujourd\'hui', () => {
+    const q = new ReviewQueue(['a', 'b', 'c'], END)
+    expect(q.current(0)).toBe('a')
+    q.answer('a', END + 1); q.answer('b', END + 1); q.answer('c', END + 1)
     expect(q.finished).toBe(true)
-    expect(q.progress).toEqual({ done: 3, total: 3 })
+    expect(q.done).toBe(3)
   })
 
-  it('« Encore » remet la carte en fin de file sans la compter comme terminée', () => {
-    const q = new ReviewQueue(['a', 'b'])
-    q.answer(1) // a → fin de file
-    expect(q.current).toBe('b')
-    expect(q.progress.done).toBe(0)
-    q.answer(3)
-    expect(q.current).toBe('a')
-    q.answer(1)
-    expect(q.current).toBe('a') // seule carte restante
-    q.answer(3)
+  it('une carte due plus tard aujourd\'hui revient quand son heure passe, ou quand il ne reste qu\'elle', () => {
+    const q = new ReviewQueue(['a', 'b'], END)
+    q.answer('a', 600) // « Encore » : revient à t = 600
+    expect(q.current(100)).toBe('b') // pas encore l'heure
+    expect(q.current(700)).toBe('a') // l'heure est passée : prioritaire
+    q.answer('b', END + 1)
+    expect(q.current(100)).toBe('a') // il ne reste qu'elle : on la montre en avance
+    expect(q.remaining).toBe(1)
+    q.answer('a', END + 5)
     expect(q.finished).toBe(true)
-    expect(q.progress).toEqual({ done: 2, total: 2 })
   })
 })
 

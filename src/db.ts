@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { schedule } from './scheduler'
 
 // Toutes les dates sont des horodatages en millisecondes (Date.now()).
 
@@ -6,7 +7,10 @@ export interface Deck {
   id: string
   name: string
   createdAt: number
-  newPerDay: number // utilisé à partir de la phase 2 (FSRS)
+  newPerDay: number // conservé pour compatibilité ; la limite vient des réglages
+  /** Langue du recto pour la lecture à voix haute (ex. « en-US »). */
+  frontLang?: string
+  backLang?: string
 }
 
 /** 1 Encore · 2 Difficile · 3 Bien · 4 Facile (même codage que FSRS). */
@@ -19,7 +23,7 @@ export interface Card {
   back: string
   tags: string[]
   createdAt: number
-  // État de planification FSRS : vide en phase 1, rempli en phase 2.
+  // État de planification FSRS (null tant que la carte n'a jamais été révisée).
   due: number | null
   stability: number | null
   difficulty: number | null
@@ -27,6 +31,10 @@ export interface Card {
   lapses: number
   state: number | null
   lastReview: number | null
+  scheduledDays?: number
+  learningSteps?: number
+  /** Carte inverse générée automatiquement : id de la carte d'origine. */
+  reverseOf?: string
 }
 
 export interface ReviewLog {
@@ -43,6 +51,7 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark'
   persistGranted: boolean | null
   seededDefaults?: boolean // set par défaut déjà ajouté sur cet appareil
+  newPerDay?: number // nouvelles cartes par jour et par set (20 par défaut)
 }
 
 export class FlashDB extends Dexie {
@@ -108,11 +117,10 @@ export function parseTags(input: string): string[] {
   return [...new Set(input.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean))]
 }
 
-export async function createCard(
-  data: { deckId: string; front: string; back: string; tags: string[] },
-  database = db,
-): Promise<Card> {
-  const card: Card = {
+export type CardInput = { deckId: string; front: string; back: string; tags: string[] }
+
+function blankCard(data: CardInput, extra: Partial<Card> = {}): Card {
+  return {
     id: newId(),
     deckId: data.deckId,
     front: data.front.trim(),
@@ -126,38 +134,73 @@ export async function createCard(
     lapses: 0,
     state: null,
     lastReview: null,
+    ...extra,
   }
-  await database.cards.add(card)
+}
+
+/** Crée une carte, et sa carte inverse (verso → recto) si demandé. */
+export async function createCard(data: CardInput, database = db, opts: { reverse?: boolean } = {}): Promise<Card> {
+  const card = blankCard(data)
+  if (!opts.reverse) {
+    await database.cards.add(card)
+    return card
+  }
+  const reverse = blankCard({ ...data, front: data.back, back: data.front }, { reverseOf: card.id, createdAt: card.createdAt + 1 })
+  await database.cards.bulkAdd([card, reverse])
   return card
 }
 
-export async function updateCard(
-  id: string,
-  data: { deckId: string; front: string; back: string; tags: string[] },
-  database = db,
-) {
-  await database.cards.update(id, { ...data, front: data.front.trim(), back: data.back.trim() })
+/** Ajoute plusieurs cartes d'un coup (import CSV). */
+export async function bulkCreateCards(items: CardInput[], database = db, opts: { reverse?: boolean } = {}) {
+  const now = Date.now()
+  const cards: Card[] = []
+  items.forEach((data, i) => {
+    const card = blankCard(data, { createdAt: now + i * 2 })
+    cards.push(card)
+    if (opts.reverse) {
+      cards.push(blankCard({ ...data, front: data.back, back: data.front }, { reverseOf: card.id, createdAt: now + i * 2 + 1 }))
+    }
+  })
+  await database.cards.bulkAdd(cards)
+  return cards.length
+}
+
+export async function findReverse(card: Card, database = db): Promise<Card | undefined> {
+  if (card.reverseOf) return database.cards.get(card.reverseOf)
+  return database.cards.filter((c) => c.reverseOf === card.id).first()
+}
+
+/** Modifie une carte ; sa carte inverse éventuelle suit (recto et verso échangés). */
+export async function updateCard(id: string, data: CardInput, database = db) {
+  await database.transaction('rw', database.cards, async () => {
+    const card = await database.cards.get(id)
+    if (!card) return
+    const clean = { ...data, front: data.front.trim(), back: data.back.trim() }
+    await database.cards.update(id, clean)
+    const sibling = await findReverse(card, database)
+    if (sibling) await database.cards.update(sibling.id, { ...clean, front: clean.back, back: clean.front })
+  })
 }
 
 export async function deleteCard(id: string, database = db) {
   await database.transaction('rw', database.cards, database.reviewLogs, async () => {
     await database.reviewLogs.where('cardId').equals(id).delete()
     await database.cards.delete(id)
+    // La carte inverse éventuelle devient une carte indépendante.
+    const orphans = await database.cards.filter((c) => c.reverseOf === id).primaryKeys()
+    for (const key of orphans) await database.cards.update(key, { reverseOf: undefined })
   })
 }
 
-export async function logReview(cardId: string, rating: Rating, durationMs: number, database = db) {
-  const now = Date.now()
-  await database.transaction('rw', database.cards, database.reviewLogs, async () => {
+/** Enregistre la note dans le journal et applique la planification FSRS à la carte. Renvoie la carte mise à jour. */
+export async function logReview(cardId: string, rating: Rating, durationMs: number, database = db, now = Date.now()) {
+  return database.transaction('rw', database.cards, database.reviewLogs, async () => {
     await database.reviewLogs.add({ id: newId(), cardId, rating, reviewedAt: now, durationMs })
     const card = await database.cards.get(cardId)
-    if (card) {
-      await database.cards.update(cardId, {
-        reps: card.reps + 1,
-        lapses: card.lapses + (rating === 1 ? 1 : 0),
-        lastReview: now,
-      })
-    }
+    if (!card) return undefined
+    const patch = schedule(card, rating, now)
+    await database.cards.update(cardId, patch)
+    return { ...card, ...patch }
   })
 }
 

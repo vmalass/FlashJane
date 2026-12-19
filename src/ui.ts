@@ -15,11 +15,12 @@ export function navigate(hash: string) {
   location.hash = hash
 }
 
-export function tabBar(active: 'decks' | 'settings') {
+export function tabBar(active: 'decks' | 'stats' | 'settings') {
+  const tab = (key: typeof active, href: string, label: string) =>
+    `<a href="${href}" class="${active === key ? 'active' : ''}">${label}</a>`
   return `
     <nav class="tabs" aria-label="Navigation">
-      <a href="#/" class="${active === 'decks' ? 'active' : ''}">Sets</a>
-      <a href="#/settings" class="${active === 'settings' ? 'active' : ''}">Réglages</a>
+      ${tab('decks', '#/', 'Sets')}${tab('stats', '#/stats', 'Stats')}${tab('settings', '#/settings', 'Réglages')}
     </nav>`
 }
 
@@ -74,7 +75,7 @@ export async function confirmDialog(title: string, message: string, confirmLabel
   return r === true
 }
 
-function openDialog<T>(inner: string, onSubmit: (form: HTMLFormElement) => T | null): Promise<T | null> {
+export function openDialog<T>(inner: string, onSubmit: (form: HTMLFormElement) => T | null): Promise<T | null> {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog')
     dialog.className = 'dialog'

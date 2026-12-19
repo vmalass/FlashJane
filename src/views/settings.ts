@@ -1,8 +1,10 @@
 import { BackupError, backupFileName, buildBackup, parseBackup, restoreBackup } from '../backup'
-import { type Settings, getSettings, saveSettings } from '../db'
+import { type Settings, bulkCreateCards, createDeck, db, getSettings, saveSettings } from '../db'
+import { csvToCards, decodeText } from '../csv'
+import { DEFAULT_NEW_PER_DAY } from '../study'
 import { applyTheme } from '../theme'
 import { ensurePersistentStorage, isStandalone } from '../storage'
-import { app, confirmDialog, esc, plural, tabBar, toast } from '../ui'
+import { app, confirmDialog, esc, navigate, openDialog, plural, tabBar, toast } from '../ui'
 
 function formatAgo(ts: number | null) {
   if (!ts) return 'jamais'
@@ -34,10 +36,18 @@ export async function renderSettings() {
         </div>
         <p class="muted small-text">Auto suit le réglage de l'iPhone.</p>
       </section>
+      <section class="panel">
+        <label class="kv inline">Nouvelles cartes par jour et par set
+          <input type="number" id="new-per-day" min="0" max="999" inputmode="numeric" value="${settings.newPerDay ?? DEFAULT_NEW_PER_DAY}" />
+        </label>
+      </section>
       <div class="actions">
         <button type="button" id="export">Exporter mes cartes (JSON)</button>
         <button type="button" class="secondary" id="import">Importer une sauvegarde</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden />
+        <button type="button" class="secondary" id="import-csv">Importer un CSV</button>
+        <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden />
+        <p class="muted small-text">CSV : une carte par ligne, colonnes recto, verso, puis tags (facultatif). Séparateur « ; » ou « , ». Les fichiers enregistrés depuis Excel ou Google Sheets conviennent.</p>
       </div>
       <p class="muted small-text">Version ${esc(__APP_VERSION__)}</p>
     </main>
@@ -52,6 +62,20 @@ export async function renderSettings() {
       document.querySelectorAll('[data-theme-choice]').forEach((b) => b.setAttribute('aria-checked', String(b === btn)))
     }),
   )
+  const perDay = document.getElementById('new-per-day') as HTMLInputElement
+  perDay.addEventListener('change', async () => {
+    const n = Math.max(0, Math.min(999, Math.round(Number(perDay.value) || 0)))
+    perDay.value = String(n)
+    await saveSettings({ newPerDay: n })
+    toast('Enregistré')
+  })
+  const csvInput = document.getElementById('csv-file') as HTMLInputElement
+  document.getElementById('import-csv')!.addEventListener('click', () => csvInput.click())
+  csvInput.addEventListener('change', async () => {
+    const file = csvInput.files?.[0]
+    csvInput.value = ''
+    if (file) await importCsv(file)
+  })
   document.getElementById('export')!.addEventListener('click', exportBackup)
   const input = document.getElementById('import-file') as HTMLInputElement
   document.getElementById('import')!.addEventListener('click', () => input.click())
@@ -104,4 +128,38 @@ async function importBackup(file: File) {
   applyTheme((await getSettings()).theme)
   toast('Sauvegarde importée')
   renderSettings()
+}
+
+async function importCsv(file: File) {
+  const { cards, skipped } = csvToCards(decodeText(await file.arrayBuffer()))
+  if (!cards.length) return void toast('Aucune carte trouvée dans ce fichier.')
+  const decks = await db.decks.orderBy('createdAt').toArray()
+  const suggested = file.name.replace(/\.[^.]+$/, '')
+  const sample = cards[0]
+  const choice = await openDialog<{ deck: string; reverse: boolean }>(
+    `<form method="dialog">
+       <h2>Importer ${plural(cards.length, 'carte', 'cartes')}</h2>
+       <p class="muted small-text">Exemple : « ${esc(sample.front)} » → « ${esc(sample.back)} »${skipped ? `<br>${plural(skipped, 'ligne ignorée', 'lignes ignorées')} (recto ou verso vide).` : ''}</p>
+       <label>Dans le set
+         <select name="deck">
+           <option value="__new__">Nouveau set : ${esc(suggested)}</option>
+           ${decks.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}
+         </select>
+       </label>
+       <label class="check"><input type="checkbox" name="reverse" /> Créer aussi les cartes inverses</label>
+       <div class="dialog-actions">
+         <button type="button" class="secondary" data-cancel>Annuler</button>
+         <button type="submit">Importer</button>
+       </div>
+     </form>`,
+    (form) => ({
+      deck: (form.elements.namedItem('deck') as HTMLSelectElement).value,
+      reverse: (form.elements.namedItem('reverse') as HTMLInputElement).checked,
+    }),
+  )
+  if (!choice) return
+  const deckId = choice.deck === '__new__' ? (await createDeck(suggested || 'Import CSV')).id : choice.deck
+  const added = await bulkCreateCards(cards.map((c) => ({ ...c, deckId })), undefined, { reverse: choice.reverse })
+  toast(`${plural(added, 'carte importée', 'cartes importées')}`)
+  navigate(`#/deck/${deckId}`)
 }

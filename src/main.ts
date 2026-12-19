@@ -4,6 +4,8 @@ import { setupDebugConsole } from './debug'
 import { getSettings } from './db'
 import { applyTheme, initTheme } from './theme'
 import { removeDuplicateDefaults, seedDefaults } from './defaults'
+import { scheduleLegacyReviews } from './migrations'
+import { renderStats } from './views/stats'
 import { ensurePersistentStorage, isStandalone } from './storage'
 import { renderCardEdit } from './views/card-edit'
 import { renderDeck } from './views/deck'
@@ -23,7 +25,8 @@ async function route() {
   if (parts[0] === 'deck' && parts[1]) return renderDeck(parts[1])
   if (parts[0] === 'card' && parts[1] === 'new') return renderCardEdit(null, params.get('deck'))
   if (parts[0] === 'card' && parts[1]) return renderCardEdit(parts[1], null)
-  if (parts[0] === 'review' && parts[1]) return renderReview(parts[1])
+  if (parts[0] === 'review' && parts[1]) return renderReview(parts[1], params.get('mode') === 'ahead' ? 'ahead' : 'today')
+  if (parts[0] === 'stats') return renderStats()
   if (parts[0] === 'settings') return renderSettings()
   return renderHome()
 }
@@ -31,6 +34,7 @@ async function route() {
 window.addEventListener('hashchange', route)
 seedDefaults()
   .then(() => removeDuplicateDefaults())
+  .then(() => scheduleLegacyReviews())
   .catch((err) => console.error('Set par défaut non ajouté', err))
   .finally(route)
 

@@ -87,6 +87,7 @@ export function parseBackup(text: string): Backup {
     theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
     persistGranted: typeof s.persistGranted === 'boolean' ? s.persistGranted : null,
     seededDefaults: true,
+    ...(isNum(s.newPerDay) ? { newPerDay: s.newPerDay } : {}),
   }
 
   return {

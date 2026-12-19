@@ -1,4 +1,6 @@
-import { type Card, createCard, db, deleteCard, parseTags, updateCard } from '../db'
+import { type Card, createCard, db, deleteCard, findReverse, parseTags, updateCard } from '../db'
+
+const REVERSE_KEY = 'flashjane:reverse'
 import { app, confirmDialog, esc, navigate, toast } from '../ui'
 
 /** Écran de saisie. cardId absent = nouvelle carte (saisie en rafale). */
@@ -13,6 +15,8 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
   }
   const deckId = card?.deckId ?? (presetDeckId && decks.some((d) => d.id === presetDeckId) ? presetDeckId : decks[0].id)
   const isNew = !card
+  const sibling = card ? await findReverse(card) : undefined
+  const reverseOn = localStorage.getItem(REVERSE_KEY) === '1'
   const backTo = () => history.length > 1 ? history.back() : navigate(`#/deck/${deckId}`)
 
   app().innerHTML = `
@@ -36,6 +40,9 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
         <label>Tags <span class="muted">(séparés par des espaces)</span>
           <input name="tags" autocomplete="off" autocapitalize="none" value="${esc(card?.tags.join(' ') ?? '')}" />
         </label>
+        ${isNew
+          ? `<label class="check"><input type="checkbox" name="reverse" ${reverseOn ? 'checked' : ''} /> Créer aussi la carte inverse (verso → recto)</label>`
+          : sibling ? '<p class="muted small-text">Cette carte a une carte inverse : elle sera modifiée en même temps.</p>' : ''}
         <button type="submit">${isNew ? 'Enregistrer et suivante' : 'Enregistrer'}</button>
         ${isNew ? '' : '<button type="button" class="secondary danger-text" id="delete">Supprimer la carte</button>'}
       </form>
@@ -62,8 +69,10 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
       toast('Carte enregistrée')
       backTo()
     } else {
-      await createCard(data)
-      toast('Carte ajoutée')
+      const reverse = (form.elements.namedItem('reverse') as HTMLInputElement).checked
+      localStorage.setItem(REVERSE_KEY, reverse ? '1' : '0')
+      await createCard(data, undefined, { reverse })
+      toast(reverse ? 'Carte et carte inverse ajoutées' : 'Carte ajoutée')
       // Saisie en rafale : on garde le set et les tags, on vide recto et verso.
       field('front').value = ''
       field('back').value = ''

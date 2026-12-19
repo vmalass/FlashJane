@@ -36,7 +36,8 @@ describe('base de données', () => {
     expect(logs.map((l) => l.rating).sort()).toEqual([1, 3])
     const card = await db.cards.get(c1.id)
     expect(card?.reps).toBe(2)
-    expect(card?.lapses).toBe(1)
+    expect(card?.state).not.toBeNull() // planifiée par FSRS
+    expect(card?.due).toBeTypeOf('number')
     expect(card?.lastReview).toBeTypeOf('number')
   })
 
