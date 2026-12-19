@@ -35,8 +35,14 @@ export function levenshtein(a: string, b: string): number {
  */
 export function checkAnswer(typed: string, expected: string): AnswerVerdict {
   const t = normalize(typed)
-  const e = normalize(expected)
   if (!t) return 'wrong'
+  // Les précisions entre parenthèses sont facultatives : « Sucre » suffit pour « Sucre (siège… : La Paz) ».
+  const short = normalize(expected.replace(/\s*\([^)]*\)/g, ''))
+  if (short && short !== normalize(expected)) {
+    const v = checkAnswer(typed, short)
+    if (v !== 'wrong') return v
+  }
+  const e = normalize(expected)
   if (t === e) return 'exact'
   const ta = stripAccents(t)
   const ea = stripAccents(e)

@@ -87,6 +87,7 @@ export function parseBackup(text: string): Backup {
     theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
     persistGranted: typeof s.persistGranted === 'boolean' ? s.persistGranted : null,
     seededDefaults: true,
+    seededCapitals: true,
     ...(isNum(s.newPerDay) ? { newPerDay: s.newPerDay } : {}),
   }
 
@@ -110,6 +111,6 @@ export async function restoreBackup(backup: Backup, database: FlashDB = db) {
     await database.reviewLogs.bulkAdd(backup.reviewLogs)
     const current = await database.settings.get('settings')
     // On garde l'état local du stockage persistant : il dépend de l'appareil, pas de la sauvegarde.
-    await database.settings.put({ ...backup.settings, persistGranted: current?.persistGranted ?? null, seededDefaults: true })
+    await database.settings.put({ ...backup.settings, persistGranted: current?.persistGranted ?? null, seededDefaults: true, seededCapitals: true })
   })
 }

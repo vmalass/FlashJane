@@ -57,6 +57,13 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     navigate(backHash)
   }
 
+  // Mode « les deux » : le côté posé est tiré au hasard pour chaque carte, puis gardé pendant la séance.
+  const drawnSide = new Map<string, boolean>()
+  const backFirst = (id: string) => {
+    if (!drawnSide.has(id)) drawnSide.set(id, Math.random() < 0.5)
+    return drawnSide.get(id)!
+  }
+
   /** Question et réponse affichées, selon le côté choisi pour le set (recto ou verso en question). */
   function sides(card: Card) {
     const d = deckById.get(card.deckId)
@@ -64,7 +71,7 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     let backLang = d?.backLang ?? 'fr-FR'
     // Sur une carte inverse, le recto affiché est le verso d'origine.
     if (card.reverseOf) [frontLang, backLang] = [backLang, frontLang]
-    const askBack = d?.askSide === 'back'
+    const askBack = d?.askSide === 'both' ? backFirst(card.id) : d?.askSide === 'back'
     return askBack
       ? { q: card.back, a: card.front, qLang: backLang, aLang: frontLang }
       : { q: card.front, a: card.back, qLang: frontLang, aLang: backLang }

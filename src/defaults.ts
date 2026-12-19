@@ -1,6 +1,7 @@
-import { type FlashDB, createCard, createDeck, db, deleteDeck, getSettings, saveSettings } from './db'
+import { type FlashDB, bulkCreateCards, createDeck, db, deleteDeck, getSettings, saveSettings } from './db'
 
 export const DEFAULT_DECK_NAME = 'Expressions françaises'
+export const CAPITALS_DECK_NAME = 'Pays et capitales'
 
 /** Set offert au premier lancement : expression au recto, définition courte au verso. */
 export const FRENCH_EXPRESSIONS: [string, string][] = [
@@ -26,17 +27,37 @@ export const FRENCH_EXPRESSIONS: [string, string][] = [
   ['Prendre ses jambes à son cou', "S'enfuir en courant."],
 ]
 
-/** Ajoute le set par défaut une seule fois par appareil : s'il est supprimé, il ne revient pas. */
+type SeedFlag = 'seededDefaults' | 'seededCapitals'
+
+const DEFAULT_SETS: { flag: SeedFlag; name: string; cards: () => Promise<{ front: string; back: string; tags: string[] }[]> }[] = [
+  {
+    flag: 'seededDefaults',
+    name: DEFAULT_DECK_NAME,
+    cards: async () => FRENCH_EXPRESSIONS.map(([front, back]) => ({ front, back, tags: ['expressions'] })),
+  },
+  {
+    flag: 'seededCapitals',
+    name: CAPITALS_DECK_NAME,
+    cards: async () => {
+      const { COUNTRIES_CAPITALS } = await import('./data/capitals')
+      return COUNTRIES_CAPITALS.map(([front, back, continent]) => ({ front, back, tags: ['capitales', continent] }))
+    },
+  },
+]
+
+/** Ajoute chaque set par défaut une seule fois par appareil : s'il est supprimé, il ne revient pas. */
 export async function seedDefaults(database: FlashDB = db) {
-  await database.transaction('rw', database.decks, database.cards, database.settings, async () => {
-    // Vérifié dans la transaction : deux ouvertures simultanées n'ajoutent pas le set deux fois.
-    if ((await getSettings(database)).seededDefaults) return
-    const deck = await createDeck(DEFAULT_DECK_NAME, database)
-    for (const [front, back] of FRENCH_EXPRESSIONS) {
-      await createCard({ deckId: deck.id, front, back, tags: ['expressions'] }, database)
-    }
-    await saveSettings({ seededDefaults: true }, database)
-  })
+  for (const set of DEFAULT_SETS) {
+    if ((await getSettings(database))[set.flag]) continue
+    const cards = await set.cards() // chargé hors transaction (import dynamique)
+    await database.transaction('rw', database.decks, database.cards, database.settings, async () => {
+      // Vérifié dans la transaction : deux ouvertures simultanées n'ajoutent pas le set deux fois.
+      if ((await getSettings(database))[set.flag]) return
+      const deck = await createDeck(set.name, database)
+      await bulkCreateCards(cards.map((c) => ({ ...c, deckId: deck.id })), database)
+      await saveSettings({ [set.flag]: true }, database)
+    })
+  }
 }
 
 /**

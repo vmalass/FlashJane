@@ -37,7 +37,7 @@ export async function renderDeck(deckId: string) {
         ? `<section class="panel session-options">
             <p class="small-text muted">Options de séance</p>
             <span class="opt-label">Question</span>
-            ${segmented('askSide', [['front', 'Recto'], ['back', 'Verso']], deck.askSide ?? 'front')}
+            ${segmented('askSide', [['front', 'Recto'], ['back', 'Verso'], ['both', 'Les deux']], deck.askSide ?? 'front')}
             <span class="opt-label">Ordre</span>
             ${segmented('order', [['random', 'Aléatoire'], ['weakest', 'Moins maîtrisées d\'abord']], deck.order ?? 'random')}
             <label class="check"><input type="checkbox" id="type-answer" ${deck.typeAnswer ? 'checked' : ''} /> Taper la réponse au clavier</label>

@@ -169,3 +169,21 @@ describe('annuler une note', () => {
     expect(await db.reviewLogs.count()).toBe(0)
   })
 })
+
+describe('pays et capitales', async () => {
+  const { COUNTRIES_CAPITALS } = await import('../src/data/capitals')
+  const { checkAnswer } = await import('../src/answer')
+  it('195 pays, sans doublon, chacun avec une capitale et un continent', () => {
+    expect(COUNTRIES_CAPITALS).toHaveLength(195)
+    expect(new Set(COUNTRIES_CAPITALS.map((c) => c[0])).size).toBe(195)
+    expect(COUNTRIES_CAPITALS.every(([p, c, k]) => p && c && ['afrique', 'amériques', 'asie', 'europe', 'océanie'].includes(k))).toBe(true)
+    const get = (p: string) => COUNTRIES_CAPITALS.find((c) => c[0] === p)?.[1]
+    expect(get('France')).toBe('Paris')
+    expect(get('Royaume-Uni')).toBe('Londres')
+    expect(get('Australie')).toBe('Canberra')
+  })
+  it('la réponse tapée accepte la capitale sans la précision entre parenthèses', () => {
+    expect(checkAnswer('Sucre', 'Sucre (siège du gouvernement : La Paz)')).toBe('exact')
+    expect(checkAnswer('amsterdam', 'Amsterdam (siège du gouvernement : La Haye)')).toBe('exact')
+  })
+})

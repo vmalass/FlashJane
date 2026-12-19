@@ -14,7 +14,7 @@ export interface Deck {
   /** Réviser en tapant la réponse au clavier. */
   typeAnswer?: boolean
   /** Côté posé en question pendant la révision (recto par défaut). */
-  askSide?: 'front' | 'back'
+  askSide?: 'front' | 'back' | 'both'
   /** Ordre de la séance : aléatoire par défaut. */
   order?: 'random' | 'weakest'
 }
@@ -57,6 +57,7 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark'
   persistGranted: boolean | null
   seededDefaults?: boolean // set par défaut déjà ajouté sur cet appareil
+  seededCapitals?: boolean // set « Pays et capitales » déjà ajouté
   newPerDay?: number // nouvelles cartes par jour et par set (20 par défaut)
 }
 

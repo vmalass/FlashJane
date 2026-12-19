@@ -115,14 +115,16 @@ describe('outils', () => {
 })
 
 describe('set par défaut', () => {
-  it('ajoute 20 expressions une seule fois, même après suppression', async () => {
+  it('ajoute les sets par défaut une seule fois, même après suppression', async () => {
     const { seedDefaults, DEFAULT_DECK_NAME } = await import('../src/defaults')
     await seedDefaults(db)
     await seedDefaults(db)
     const decks = await db.decks.toArray()
-    expect(decks.map((d) => d.name)).toEqual([DEFAULT_DECK_NAME])
-    expect(await db.cards.count()).toBe(20)
+    expect(decks.map((d) => d.name)).toEqual([DEFAULT_DECK_NAME, 'Pays et capitales'])
+    expect(await db.cards.where('deckId').equals(decks[0].id).count()).toBe(20)
+    expect(await db.cards.where('deckId').equals(decks[1].id).count()).toBe(195)
     await deleteDeck(decks[0].id, db)
+    await deleteDeck(decks[1].id, db)
     await seedDefaults(db)
     expect(await db.decks.count()).toBe(0)
   })
@@ -143,7 +145,7 @@ describe('régression : duplication du set par défaut', () => {
     // Au démarrage de l'app installée, seedDefaults et la demande de stockage persistant tournent en même temps.
     await Promise.all([seedDefaults(db), saveSettings({ persistGranted: true }, db)])
     await seedDefaults(db)
-    expect(await db.decks.count()).toBe(1)
+    expect(await db.decks.count()).toBe(2)
   })
 })
 
