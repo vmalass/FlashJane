@@ -227,7 +227,7 @@ label.check input { width: 22px; height: 22px; flex: none; }
 .bar-label { font-size: 12px; color: var(--muted); }
 
 /* Révision : boutons avec délai, gestes, animation, lecture */
-.grade { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.1; }
+.grade { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.1; }
 .grade small { font-size: 12px; font-weight: 500; opacity: 0.9; }
 .card-stage { flex: 1; display: flex; perspective: 1200px; margin: 12px 0; }
 .card-stage .bristol { margin: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; position: relative; text-align: center; cursor: pointer; transition: transform 0.18s ease-out; }
@@ -261,3 +261,11 @@ input[type='search'] { margin: 8px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .chip { width: auto; min-height: 36px; padding: 6px 12px; border-radius: 999px; background: var(--paper); color: var(--link); border: 1px solid var(--line); font-weight: 500; }
 .chip.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+/* Options de séance sous « Réviser » */
+.session-options { padding: 10px 16px 12px; display: grid; gap: 6px; margin-top: 0; }
+.session-options p { margin: 0; }
+.session-options .opt-label { font-size: 14px; font-weight: 600; margin-top: 4px; }
+.session-options .segmented { grid-template-columns: repeat(2, 1fr); margin-bottom: 0; }
+.session-options .segmented button { font-size: 15px; }
+.session-options label.check { margin-top: 6px; }

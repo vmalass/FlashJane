@@ -13,6 +13,10 @@ export interface Deck {
   backLang?: string
   /** Réviser en tapant la réponse au clavier. */
   typeAnswer?: boolean
+  /** Côté posé en question pendant la révision (recto par défaut). */
+  askSide?: 'front' | 'back'
+  /** Ordre de la séance : aléatoire par défaut. */
+  order?: 'random' | 'weakest'
 }
 
 /** 1 Encore · 2 Difficile · 3 Bien · 4 Facile (même codage que FSRS). */

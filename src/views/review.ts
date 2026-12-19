@@ -1,7 +1,7 @@
 import { checkAnswer } from '../answer'
 import { type Card, type Deck, type Rating, db, logReview, parseTags, undoReview, updateCard } from '../db'
 import { ReviewQueue, shuffle } from '../review'
-import { formatInterval, previewDue } from '../scheduler'
+import { isNew } from '../scheduler'
 import { speak, speechSupported, stopSpeaking } from '../speech'
 import { endOfDay, studyForAll, studyForDeck } from '../study'
 import { app, esc, navigate, openDialog, plural, toast } from '../ui'
@@ -28,11 +28,13 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
 
   let cards: Card[]
   if (mode === 'ahead' && deck) {
-    cards = shuffle(await db.cards.where('deckId').equals(deckId).toArray())
+    cards = await db.cards.where('deckId').equals(deckId).toArray()
   } else {
     const s = deck ? await studyForDeck(deckId) : await studyForAll()
     cards = [...s.due, ...s.fresh]
   }
+  // Ordre de la séance : aléatoire par défaut, ou les cartes les moins maîtrisées d'abord.
+  cards = deck?.order === 'weakest' ? weakestFirst(cards) : shuffle(cards)
   if (!cards.length) return navigate(backHash)
 
   const byId = new Map<string, Card>(cards.map((c) => [c.id, c]))
@@ -55,12 +57,17 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     navigate(backHash)
   }
 
-  function langs(card: Card) {
+  /** Question et réponse affichées, selon le côté choisi pour le set (recto ou verso en question). */
+  function sides(card: Card) {
     const d = deckById.get(card.deckId)
-    const front = d?.frontLang ?? 'fr-FR'
-    const back = d?.backLang ?? 'fr-FR'
+    let frontLang = d?.frontLang ?? 'fr-FR'
+    let backLang = d?.backLang ?? 'fr-FR'
     // Sur une carte inverse, le recto affiché est le verso d'origine.
-    return card.reverseOf ? { front: back, back: front } : { front, back }
+    if (card.reverseOf) [frontLang, backLang] = [backLang, frontLang]
+    const askBack = d?.askSide === 'back'
+    return askBack
+      ? { q: card.back, a: card.front, qLang: backLang, aLang: frontLang }
+      : { q: card.front, a: card.back, qLang: frontLang, aLang: backLang }
   }
 
   function showCard() {
@@ -82,8 +89,8 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
           <div class="bristol" id="card" role="button" tabindex="0" aria-live="polite">
             <span class="swipe-hint swipe-good">I'm queen 👑</span>
             <span class="swipe-hint swipe-again">Je ne savais pas</span>
-            <span class="front">${esc(card.front)}${speakBtn('front')}</span>
-            <span class="back" hidden>${esc(card.back)}${speakBtn('back')}</span>
+            <span class="front">${esc(sides(card).q)}${speakBtn('front')}</span>
+            <span class="back" hidden>${esc(sides(card).a)}${speakBtn('back')}</span>
             <span class="verdict" hidden></span>
             <span class="hint muted">${typing(card) ? 'Tape ta réponse ci-dessous' : 'Touche la carte pour la retourner'}</span>
           </div>
@@ -110,8 +117,8 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     el.addEventListener('click', (e) => {
       const target = e.target as HTMLElement
       if (target.dataset.speak) {
-        const l = langs(card)
-        speak(target.dataset.speak === 'front' ? card.front : card.back, l[target.dataset.speak as 'front' | 'back'])
+        const l = sides(card)
+        speak(target.dataset.speak === 'front' ? l.q : l.a, target.dataset.speak === 'front' ? l.qLang : l.aLang)
         return
       }
       if (!el.dataset.swiped && !typing(card)) flip(card)
@@ -124,7 +131,7 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     if (flipped) return
     flipped = true
     const el = document.getElementById('card')!
-    if (typed !== undefined) showVerdict(el, typed, card.back)
+    if (typed !== undefined) showVerdict(el, typed, sides(card).a)
     const reveal = () => {
       el.querySelector<HTMLElement>('.back')!.hidden = false
       el.querySelector<HTMLElement>('.hint')!.hidden = true
@@ -136,13 +143,11 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
       setTimeout(reveal, 150) // à mi-rotation, quand la carte est de profil
       el.addEventListener('animationend', () => el.classList.remove('flipping'), { once: true })
     }
-    const now = Date.now()
-    const next = previewDue(card, now)
     const foot = document.getElementById('foot')!
     foot.className = 'review-foot grades'
     foot.innerHTML = BUTTONS.map(
       (b) => `<button type="button" class="grade ${b.cls}" data-rating="${b.rating}">
-        ${b.label}<small>${formatInterval(next[b.rating] - now)}</small></button>`,
+        ${b.label}</button>`,
     ).join('')
     if (!hintShown) {
       foot.insertAdjacentHTML('afterbegin', '<p class="swipe-tip muted">Astuce : glisse la carte à gauche (je ne savais pas) ou à droite (I\'m queen).</p>')
@@ -281,6 +286,12 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
   }
 
   showCard()
+}
+
+/** Cartes déjà vues les moins stables d'abord (souvenir le plus fragile selon FSRS), puis les nouvelles. */
+function weakestFirst(cards: Card[]) {
+  const key = (c: Card) => (isNew(c) ? Number.POSITIVE_INFINITY : (c.stability ?? 0) - c.lapses)
+  return [...cards].sort((a, b) => key(a) - key(b))
 }
 
 function pickSchedule(c: Card) {

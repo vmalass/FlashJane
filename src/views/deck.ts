@@ -4,6 +4,12 @@ import { LANGS, speechSupported } from '../speech'
 import { studyForDeck } from '../study'
 import { app, askText, confirmDialog, esc, navigate, plural, tabBar, toast } from '../ui'
 
+function segmented(name: string, options: [string, string][], value: string) {
+  return `<div class="segmented" role="radiogroup">${options
+    .map(([v, label]) => `<button type="button" role="radio" data-opt="${name}" data-value="${v}" aria-checked="${v === value}">${label}</button>`)
+    .join('')}</div>`
+}
+
 export async function renderDeck(deckId: string) {
   const deck = await db.decks.get(deckId)
   if (!deck) return navigate('#/')
@@ -26,6 +32,18 @@ export async function renderDeck(deckId: string) {
             ? `<p class="done-today">Rien à revoir aujourd'hui 🎉</p>
                <a class="button secondary" href="#/review/${esc(deck.id)}?mode=ahead">Réviser tout le set en avance</a>`
             : ''}
+      </div>
+      ${cards.length
+        ? `<section class="panel session-options">
+            <p class="small-text muted">Options de séance</p>
+            <span class="opt-label">Question</span>
+            ${segmented('askSide', [['front', 'Recto'], ['back', 'Verso']], deck.askSide ?? 'front')}
+            <span class="opt-label">Ordre</span>
+            ${segmented('order', [['random', 'Aléatoire'], ['weakest', 'Moins maîtrisées d\'abord']], deck.order ?? 'random')}
+            <label class="check"><input type="checkbox" id="type-answer" ${deck.typeAnswer ? 'checked' : ''} /> Taper la réponse au clavier</label>
+          </section>`
+        : ''}
+      <div class="actions">
         <a class="button secondary" href="#/card/new?deck=${esc(deck.id)}">Ajouter des cartes</a>
       </div>
       <ul class="list">
@@ -40,9 +58,6 @@ export async function renderDeck(deckId: string) {
           )
           .join('')}
       </ul>
-      <section class="panel">
-        <label class="check"><input type="checkbox" id="type-answer" ${deck.typeAnswer ? 'checked' : ''} /> Réponse tapée : écrire la réponse au clavier pendant la révision</label>
-      </section>
       ${speechSupported()
         ? `<section class="panel">
             <p class="small-text muted">Lecture à voix haute (🔊 pendant la révision)</p>
@@ -65,7 +80,15 @@ export async function renderDeck(deckId: string) {
     }),
   )
 
-  document.getElementById('type-answer')!.addEventListener('change', async (e) => {
+  document.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const name = btn.dataset.opt!
+      await db.decks.update(deck.id, { [name]: btn.dataset.value })
+      document.querySelectorAll(`[data-opt="${name}"]`).forEach((b) => b.setAttribute('aria-checked', String(b === btn)))
+    }),
+  )
+
+  document.getElementById('type-answer')?.addEventListener('change', async (e) => {
     await db.decks.update(deck.id, { typeAnswer: (e.target as HTMLInputElement).checked })
     toast('Enregistré')
   })
