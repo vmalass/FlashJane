@@ -42,6 +42,7 @@ export interface Settings {
   lastExportAt: number | null
   theme: 'system' | 'light' | 'dark'
   persistGranted: boolean | null
+  seededDefaults?: boolean // paquet par défaut déjà ajouté sur cet appareil
 }
 
 export class FlashDB extends Dexie {

@@ -112,3 +112,26 @@ describe('outils', () => {
     expect(esc('<img src=x onerror="a">')).toBe('&lt;img src=x onerror=&quot;a&quot;&gt;')
   })
 })
+
+describe('paquet par défaut', () => {
+  it('ajoute 20 expressions une seule fois, même après suppression', async () => {
+    const { seedDefaults, DEFAULT_DECK_NAME } = await import('../src/defaults')
+    await seedDefaults(db)
+    await seedDefaults(db)
+    const decks = await db.decks.toArray()
+    expect(decks.map((d) => d.name)).toEqual([DEFAULT_DECK_NAME])
+    expect(await db.cards.count()).toBe(20)
+    await deleteDeck(decks[0].id, db)
+    await seedDefaults(db)
+    expect(await db.decks.count()).toBe(0)
+  })
+
+  it('après un import, le paquet par défaut ne revient pas', async () => {
+    const { seedDefaults } = await import('../src/defaults')
+    const source = new FlashDB(`src-${n++}`)
+    await createDeck('Perso', source)
+    await restoreBackup(await buildBackup(source), db)
+    await seedDefaults(db)
+    expect((await db.decks.toArray()).map((d) => d.name)).toEqual(['Perso'])
+  })
+})

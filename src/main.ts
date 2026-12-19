@@ -1,6 +1,7 @@
 import './style.css'
 import { registerSW } from 'virtual:pwa-register'
 import { setupDebugConsole } from './debug'
+import { seedDefaults } from './defaults'
 import { ensurePersistentStorage, isStandalone } from './storage'
 import { renderCardEdit } from './views/card-edit'
 import { renderDeck } from './views/deck'
@@ -25,7 +26,9 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route)
-route()
+seedDefaults()
+  .catch((err) => console.error('Paquet par défaut non ajouté', err))
+  .finally(route)
 
 if (isStandalone()) ensurePersistentStorage()
 
