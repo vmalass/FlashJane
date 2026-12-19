@@ -12,6 +12,7 @@ npm install
 npm run dev        # serveur local, console Eruda active
 npm run build      # vérification TypeScript + build dans dist/
 npm run preview    # sert le build pour tester le service worker
+npm test           # tests automatiques (base de données, sauvegarde, séance)
 ```
 
 Chaque push sur `main` déploie automatiquement le site (`.github/workflows/deploy.yml`).
