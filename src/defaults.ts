@@ -2,7 +2,7 @@ import { type FlashDB, createCard, createDeck, db, getSettings, saveSettings } f
 
 export const DEFAULT_DECK_NAME = 'Expressions françaises'
 
-/** Paquet offert au premier lancement : expression au recto, définition courte au verso. */
+/** Set offert au premier lancement : expression au recto, définition courte au verso. */
 export const FRENCH_EXPRESSIONS: [string, string][] = [
   ['Coûter les yeux de la tête', 'Coûter très cher.'],
   ['Avoir le cafard', 'Être triste, avoir le moral à zéro.'],
@@ -26,10 +26,10 @@ export const FRENCH_EXPRESSIONS: [string, string][] = [
   ['Prendre ses jambes à son cou', "S'enfuir en courant."],
 ]
 
-/** Ajoute le paquet par défaut une seule fois par appareil : s'il est supprimé, il ne revient pas. */
+/** Ajoute le set par défaut une seule fois par appareil : s'il est supprimé, il ne revient pas. */
 export async function seedDefaults(database: FlashDB = db) {
   await database.transaction('rw', database.decks, database.cards, database.settings, async () => {
-    // Vérifié dans la transaction : deux ouvertures simultanées n'ajoutent pas le paquet deux fois.
+    // Vérifié dans la transaction : deux ouvertures simultanées n'ajoutent pas le set deux fois.
     if ((await getSettings(database)).seededDefaults) return
     const deck = await createDeck(DEFAULT_DECK_NAME, database)
     for (const [front, back] of FRENCH_EXPRESSIONS) {

@@ -8,7 +8,7 @@ export async function renderDeck(deckId: string) {
 
   app().innerHTML = `
     <main class="screen">
-      <a class="back" href="#/">‹ Paquets</a>
+      <a class="back" href="#/">‹ Sets</a>
       <h1>${esc(deck.name)}</h1>
       <p class="muted">${plural(cards.length, 'carte', 'cartes')}</p>
       <div class="actions">
@@ -28,15 +28,15 @@ export async function renderDeck(deckId: string) {
           .join('')}
       </ul>
       <div class="actions">
-        <button type="button" class="secondary" id="rename">Renommer le paquet</button>
-        <button type="button" class="secondary danger-text" id="delete">Supprimer le paquet</button>
+        <button type="button" class="secondary" id="rename">Renommer le set</button>
+        <button type="button" class="secondary danger-text" id="delete">Supprimer le set</button>
       </div>
     </main>
     ${tabBar('decks')}
   `
 
   document.getElementById('rename')!.addEventListener('click', async () => {
-    const name = await askText('Renommer le paquet', { initial: deck.name, confirm: 'Renommer' })
+    const name = await askText('Renommer le set', { initial: deck.name, confirm: 'Renommer' })
     if (!name) return
     await renameDeck(deck.id, name)
     renderDeck(deck.id)
@@ -44,13 +44,13 @@ export async function renderDeck(deckId: string) {
 
   document.getElementById('delete')!.addEventListener('click', async () => {
     const ok = await confirmDialog(
-      'Supprimer le paquet ?',
+      'Supprimer le set ?',
       `« ${deck.name} » et ses ${plural(cards.length, 'carte', 'cartes')} seront supprimés définitivement, avec leur historique de révision.`,
       'Supprimer',
     )
     if (!ok) return
     await deleteDeck(deck.id)
-    toast('Paquet supprimé')
+    toast('Set supprimé')
     navigate('#/')
   })
 }

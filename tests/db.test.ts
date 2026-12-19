@@ -22,7 +22,7 @@ async function seed(database = db) {
 }
 
 describe('base de données', () => {
-  it('crée un paquet et des cartes, et compte les cartes', async () => {
+  it('crée un set et des cartes, et compte les cartes', async () => {
     const { deck } = await seed()
     expect(deck.name).toBe('Anglais')
     const list = await listDecksWithCounts(db)
@@ -40,7 +40,7 @@ describe('base de données', () => {
     expect(card?.lastReview).toBeTypeOf('number')
   })
 
-  it('supprimer un paquet supprime ses cartes et leur historique', async () => {
+  it('supprimer un set supprime ses cartes et leur historique', async () => {
     const { deck } = await seed()
     const other = await createDeck('Capitales', db)
     await createCard({ deckId: other.id, front: 'France', back: 'Paris', tags: [] }, db)
@@ -91,7 +91,7 @@ describe('sauvegarde JSON', () => {
     const backup = await (async () => { await seed(); return buildBackup(db) })()
     expect(() => parseBackup(JSON.stringify({ ...backup, version: 99 }))).toThrow('plus récente')
     const orphan = { ...backup, cards: [{ ...backup.cards[0], deckId: 'inconnu' }] }
-    expect(() => parseBackup(JSON.stringify(orphan))).toThrow('paquet introuvable')
+    expect(() => parseBackup(JSON.stringify(orphan))).toThrow('set introuvable')
   })
 
   it('un import invalide en cours de route ne modifie rien (transaction)', async () => {
@@ -113,7 +113,7 @@ describe('outils', () => {
   })
 })
 
-describe('paquet par défaut', () => {
+describe('set par défaut', () => {
   it('ajoute 20 expressions une seule fois, même après suppression', async () => {
     const { seedDefaults, DEFAULT_DECK_NAME } = await import('../src/defaults')
     await seedDefaults(db)
@@ -126,7 +126,7 @@ describe('paquet par défaut', () => {
     expect(await db.decks.count()).toBe(0)
   })
 
-  it('après un import, le paquet par défaut ne revient pas', async () => {
+  it('après un import, le set par défaut ne revient pas', async () => {
     const { seedDefaults } = await import('../src/defaults')
     const source = new FlashDB(`src-${n++}`)
     await createDeck('Perso', source)

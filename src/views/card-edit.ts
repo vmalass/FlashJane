@@ -22,7 +22,7 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
         <h1 class="small">${isNew ? 'Nouvelle carte' : 'Modifier la carte'}</h1>
       </div>
       <form id="card-form">
-        <label>Paquet
+        <label>Set
           <select name="deck">
             ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === deckId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}
           </select>
@@ -64,7 +64,7 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
     } else {
       await createCard(data)
       toast('Carte ajoutée')
-      // Saisie en rafale : on garde le paquet et les tags, on vide recto et verso.
+      // Saisie en rafale : on garde le set et les tags, on vide recto et verso.
       field('front').value = ''
       field('back').value = ''
       field('front').focus()

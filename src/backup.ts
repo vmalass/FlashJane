@@ -51,12 +51,12 @@ export function parseBackup(text: string): Backup {
   }
   const { decks, cards, reviewLogs } = data
   if (!Array.isArray(decks) || !Array.isArray(cards) || !Array.isArray(reviewLogs)) {
-    throw new BackupError('Sauvegarde incomplète : paquets, cartes ou historique manquants.')
+    throw new BackupError('Sauvegarde incomplète : sets, cartes ou historique manquants.')
   }
 
   decks.forEach((d, i) => {
     if (!isObj(d) || !isStr(d.id) || !isStr(d.name) || !isNum(d.createdAt) || !isNum(d.newPerDay)) {
-      throw new BackupError(`Paquet n° ${i + 1} invalide.`)
+      throw new BackupError(`Set n° ${i + 1} invalide.`)
     }
   })
   const deckIds = new Set(decks.map((d) => (d as Deck).id))
@@ -68,7 +68,7 @@ export function parseBackup(text: string): Backup {
       isNumOrNull(c.due) && isNumOrNull(c.stability) && isNumOrNull(c.difficulty) &&
       isNum(c.reps) && isNum(c.lapses) && isNumOrNull(c.state) && isNumOrNull(c.lastReview)
     if (!ok) throw new BackupError(`Carte n° ${i + 1} invalide.`)
-    if (!deckIds.has(c.deckId as string)) throw new BackupError(`Carte n° ${i + 1} : paquet introuvable.`)
+    if (!deckIds.has(c.deckId as string)) throw new BackupError(`Carte n° ${i + 1} : set introuvable.`)
   })
   const cardIds = new Set(cards.map((c) => (c as Card).id))
 

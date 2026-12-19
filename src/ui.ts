@@ -18,7 +18,7 @@ export function navigate(hash: string) {
 export function tabBar(active: 'decks' | 'settings') {
   return `
     <nav class="tabs" aria-label="Navigation">
-      <a href="#/" class="${active === 'decks' ? 'active' : ''}">Paquets</a>
+      <a href="#/" class="${active === 'decks' ? 'active' : ''}">Sets</a>
       <a href="#/settings" class="${active === 'settings' ? 'active' : ''}">Réglages</a>
     </nav>`
 }

@@ -9,12 +9,31 @@
   --line: #e3e6ee;
   --paper: #ffffff;
   --bg: #f2f4f8;
+  --link: #2f6fde;
+  --rule: #cfdcf6;
+  --tabs-bg: rgb(255 255 255 / 0.95);
+  --toast-bg: #161a24;
   --tabs-h: 56px;
+  color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Mode sombre : même structure, fond encre, cartes gris foncé */
+:root[data-theme='dark'] {
+  --ink: #f2f4f8;
+  --muted: #9aa0b0;
+  --line: #343a4c;
+  --paper: #232838;
+  --bg: #161a24;
+  --link: #7fa6f0;
+  --rule: #34405e;
+  --tabs-bg: rgb(35 40 56 / 0.95);
+  --toast-bg: #3a4052;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -32,7 +51,7 @@ h1.small { font-size: 17px; margin: 0; }
 h2 { font-size: 20px; margin: 0 0 12px; }
 .muted { color: var(--muted); }
 .small-text { font-size: 14px; }
-.back { display: inline-block; color: var(--blue); text-decoration: none; padding: 8px 0; min-height: 44px; }
+.back { display: inline-block; color: var(--link); text-decoration: none; padding: 8px 0; min-height: 44px; }
 
 /* Boutons : cibles de 44 points minimum */
 button, .button {
@@ -50,11 +69,11 @@ button, .button {
   display: block;
   cursor: pointer;
 }
-button.secondary, .button.secondary { background: var(--paper); color: var(--blue); border: 1px solid var(--line); }
+button.secondary, .button.secondary { background: var(--paper); color: var(--link); border: 1px solid var(--line); }
 button.danger { background: var(--red); }
 .danger-text { color: var(--red) !important; }
 .button.disabled { opacity: 0.4; pointer-events: none; }
-button.link { background: none; color: var(--blue); width: auto; padding: 8px 0; font-weight: 400; }
+button.link { background: none; color: var(--link); width: auto; padding: 8px 0; font-weight: 400; }
 
 .actions { display: grid; gap: 10px; margin: 16px 0; }
 
@@ -70,13 +89,13 @@ button.link { background: none; color: var(--blue); width: auto; padding: 8px 0;
 /* Barre d'onglets en bas, à portée de pouce */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0;
-  display: flex; background: rgb(255 255 255 / 0.95);
+  display: flex; background: var(--tabs-bg);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
   backdrop-filter: blur(10px);
 }
 .tabs a { flex: 1; text-align: center; padding: 16px 0; min-height: var(--tabs-h); color: var(--muted); text-decoration: none; font-weight: 600; }
-.tabs a.active { color: var(--blue); }
+.tabs a.active { color: var(--link); }
 
 .fab {
   position: fixed; right: 20px; bottom: calc(var(--tabs-h) + 20px + env(safe-area-inset-bottom));
@@ -117,7 +136,7 @@ textarea { resize: vertical; }
   background-color: var(--paper);
   background-image:
     linear-gradient(var(--red), var(--red)),
-    repeating-linear-gradient(to bottom, transparent 0 39px, #cfdcf6 39px 40px);
+    repeating-linear-gradient(to bottom, transparent 0 39px, var(--rule) 39px 40px);
   background-size: 100% 3px, 100% 100%;
   background-position: 0 56px, 0 0;
   background-repeat: no-repeat, repeat;
@@ -125,7 +144,7 @@ textarea { resize: vertical; }
   color: var(--ink); font-weight: 400; padding: 72px 20px 24px;
 }
 .bristol .front { font-size: 28px; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
-.bristol .back { font-size: 24px; color: var(--blue); white-space: pre-wrap; overflow-wrap: anywhere; border-top: 2px dashed var(--line); padding-top: 20px; }
+.bristol .back { font-size: 24px; color: var(--link); white-space: pre-wrap; overflow-wrap: anywhere; border-top: 2px dashed var(--line); padding-top: 20px; }
 .bristol .hint { font-size: 15px; }
 .review-foot { min-height: 56px; }
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -144,7 +163,7 @@ textarea { resize: vertical; }
 .end button + button { margin-top: 10px; }
 
 /* Fenêtres modales */
-.dialog { border: 0; border-radius: 16px; padding: 20px; width: min(92vw, 420px); }
+.dialog { background: var(--paper); color: var(--ink); border: 0; border-radius: 16px; padding: 20px; width: min(92vw, 420px); }
 .dialog::backdrop { background: rgb(22 26 36 / 0.4); }
 .dialog p { margin: 0; }
 .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -152,7 +171,7 @@ textarea { resize: vertical; }
 .toast {
   position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top));
   transform: translate(-50%, -150%); transition: transform 0.25s;
-  background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 10; max-width: 90vw;
+  background: var(--toast-bg); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 10; max-width: 90vw;
 }
 .toast.show { transform: translate(-50%, 0); }
 
@@ -164,3 +183,9 @@ textarea { resize: vertical; }
   background: var(--yellow); border-radius: 14px; padding: 12px;
 }
 .update button { width: auto; flex: none; min-height: 44px; }
+
+/* Choix de l'apparence */
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg); border-radius: 12px; padding: 4px; margin-bottom: 8px; }
+.segmented button { background: transparent; color: var(--ink); min-height: 40px; padding: 8px; font-weight: 500; }
+.segmented button[aria-checked='true'] { background: var(--paper); color: var(--link); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+.update span { color: #161a24; }

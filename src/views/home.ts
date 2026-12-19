@@ -8,7 +8,7 @@ export async function renderHome() {
   app().innerHTML = `
     <main class="screen">
       <h1>Bonjour</h1>
-      <p class="muted">${decks.length ? `${plural(totalCards, 'carte', 'cartes')} dans ${plural(decks.length, 'paquet', 'paquets')}` : 'Crée ton premier paquet pour commencer.'}</p>
+      <p class="muted">${decks.length ? `${plural(totalCards, 'carte', 'cartes')} dans ${plural(decks.length, 'set', 'sets')}` : 'Crée ton premier set pour commencer.'}</p>
       <ul class="list">
         ${decks
           .map(
@@ -20,14 +20,14 @@ export async function renderHome() {
           )
           .join('')}
       </ul>
-      <button type="button" class="secondary" id="new-deck">Nouveau paquet</button>
+      <button type="button" class="secondary" id="new-deck">Nouveau set</button>
     </main>
     ${decks.length ? '<a class="fab" href="#/card/new" aria-label="Nouvelle carte">+</a>' : ''}
     ${tabBar('decks')}
   `
 
   document.getElementById('new-deck')!.addEventListener('click', async () => {
-    const name = await askText('Nouveau paquet', { confirm: 'Créer', placeholder: 'Ex. : Anglais' })
+    const name = await askText('Nouveau set', { confirm: 'Créer', placeholder: 'Ex. : Anglais' })
     if (!name) return
     const deck = await createDeck(name)
     navigate(`#/deck/${deck.id}`)

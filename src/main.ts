@@ -1,6 +1,8 @@
 import './style.css'
 import { registerSW } from 'virtual:pwa-register'
 import { setupDebugConsole } from './debug'
+import { getSettings } from './db'
+import { applyTheme, initTheme } from './theme'
 import { seedDefaults } from './defaults'
 import { ensurePersistentStorage, isStandalone } from './storage'
 import { renderCardEdit } from './views/card-edit'
@@ -9,6 +11,7 @@ import { renderHome } from './views/home'
 import { renderReview } from './views/review'
 import { renderSettings } from './views/settings'
 
+initTheme()
 setupDebugConsole()
 
 async function route() {
@@ -27,10 +30,13 @@ async function route() {
 
 window.addEventListener('hashchange', route)
 seedDefaults()
-  .catch((err) => console.error('Paquet par défaut non ajouté', err))
+  .catch((err) => console.error('Set par défaut non ajouté', err))
   .finally(route)
 
 if (isStandalone()) ensurePersistentStorage()
+
+// La base fait foi (le choix voyage avec les sauvegardes) ; localStorage ne sert qu'au démarrage rapide.
+getSettings().then((s) => applyTheme(s.theme))
 
 // Mise à jour : le nouveau service worker attend que l'utilisateur appuie sur le bouton.
 const banner = document.createElement('div')

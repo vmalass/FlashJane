@@ -87,7 +87,7 @@ export async function renderReview(deckId: string) {
           ${BUTTONS.map((b) => `<li><span class="dot ${b.cls}"></span>${b.label}<strong>${counts[b.rating]}</strong></li>`).join('')}
         </ul>
         <button type="button" id="again">Recommencer</button>
-        <button type="button" class="secondary" id="done">Retour au paquet</button>
+        <button type="button" class="secondary" id="done">Retour au set</button>
       </main>`
     document.getElementById('again')!.addEventListener('click', () => renderReview(deckId))
     document.getElementById('done')!.addEventListener('click', close)

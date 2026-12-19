@@ -42,7 +42,7 @@ export interface Settings {
   lastExportAt: number | null
   theme: 'system' | 'light' | 'dark'
   persistGranted: boolean | null
-  seededDefaults?: boolean // paquet par défaut déjà ajouté sur cet appareil
+  seededDefaults?: boolean // set par défaut déjà ajouté sur cet appareil
 }
 
 export class FlashDB extends Dexie {
@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const newId = () => crypto.randomUUID()
 
-// ---------- Paquets ----------
+// ---------- Sets ----------
 
 export async function createDeck(name: string, database = db): Promise<Deck> {
   const deck: Deck = { id: newId(), name: name.trim(), createdAt: Date.now(), newPerDay: 20 }
@@ -85,7 +85,7 @@ export async function renameDeck(id: string, name: string, database = db) {
   await database.decks.update(id, { name: name.trim() })
 }
 
-/** Supprime le paquet, ses cartes et leur historique de révision. */
+/** Supprime le set, ses cartes et leur historique de révision. */
 export async function deleteDeck(id: string, database = db) {
   await database.transaction('rw', database.decks, database.cards, database.reviewLogs, async () => {
     const cardIds = await database.cards.where('deckId').equals(id).primaryKeys()
