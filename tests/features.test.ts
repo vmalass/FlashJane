@@ -138,3 +138,34 @@ describe('stats', () => {
     expect(s.last7[6].count).toBe(4)
   })
 })
+
+describe('réponse tapée', async () => {
+  const { checkAnswer, levenshtein, searchKey } = await import('../src/answer')
+  it('compare sans tenir compte des majuscules, espaces et ponctuation finale', () => {
+    expect(checkAnswer('  Avoir hâte de. ', 'avoir hâte de')).toBe('exact')
+    expect(checkAnswer('avoir hate de', 'avoir hâte de')).toBe('accents')
+    expect(checkAnswer('avoir hâte dd', 'avoir hâte de')).toBe('close')
+    expect(checkAnswer('renoncer', 'avoir hâte de')).toBe('wrong')
+    expect(checkAnswer('', 'x')).toBe('wrong')
+    expect(checkAnswer("l’été", "l'été")).toBe('exact')
+  })
+  it('levenshtein et clé de recherche', () => {
+    expect(levenshtein('chat', 'chien')).toBe(3)
+    expect(searchKey('Été À')).toBe('ete a')
+  })
+})
+
+describe('annuler une note', () => {
+  it('supprime la note et rétablit la planification, sans perdre une correction de texte', async () => {
+    const { undoReview } = await import('../src/db')
+    const db = fresh()
+    const d = await createDeck('A', db)
+    const c = await createCard({ deckId: d.id, front: 'q', back: 'r', tags: [] }, db)
+    const r = await logReview(c.id, 3, 1, db)
+    await updateCard(c.id, { deckId: d.id, front: 'q corrigé', back: 'r', tags: [] }, db)
+    await undoReview(r!.logId, r!.before, db)
+    const after = await db.cards.get(c.id)
+    expect(after).toMatchObject({ state: null, due: null, reps: 0, front: 'q corrigé' })
+    expect(await db.reviewLogs.count()).toBe(0)
+  })
+})

@@ -11,6 +11,8 @@ export interface Deck {
   /** Langue du recto pour la lecture à voix haute (ex. « en-US »). */
   frontLang?: string
   backLang?: string
+  /** Réviser en tapant la réponse au clavier. */
+  typeAnswer?: boolean
 }
 
 /** 1 Encore · 2 Difficile · 3 Bien · 4 Facile (même codage que FSRS). */
@@ -192,15 +194,32 @@ export async function deleteCard(id: string, database = db) {
   })
 }
 
-/** Enregistre la note dans le journal et applique la planification FSRS à la carte. Renvoie la carte mise à jour. */
+/**
+ * Enregistre la note dans le journal et applique la planification FSRS à la carte.
+ * Renvoie la carte avant et après, et l'id de la note, pour pouvoir annuler.
+ */
 export async function logReview(cardId: string, rating: Rating, durationMs: number, database = db, now = Date.now()) {
   return database.transaction('rw', database.cards, database.reviewLogs, async () => {
-    await database.reviewLogs.add({ id: newId(), cardId, rating, reviewedAt: now, durationMs })
     const card = await database.cards.get(cardId)
     if (!card) return undefined
+    const logId = newId()
+    await database.reviewLogs.add({ id: logId, cardId, rating, reviewedAt: now, durationMs })
     const patch = schedule(card, rating, now)
     await database.cards.update(cardId, patch)
-    return { ...card, ...patch }
+    return { before: card, after: { ...card, ...patch }, logId }
+  })
+}
+
+/** Annule une note : supprime l'entrée du journal et remet la carte dans son état d'avant. */
+export async function undoReview(logId: string, before: Card, database = db) {
+  await database.transaction('rw', database.cards, database.reviewLogs, async () => {
+    await database.reviewLogs.delete(logId)
+    const current = await database.cards.get(before.id)
+    // On ne restaure que la planification : une correction de texte faite entre-temps est conservée.
+    if (current) {
+      const { due, stability, difficulty, reps, lapses, state, lastReview, scheduledDays, learningSteps } = before
+      await database.cards.put({ ...current, due, stability, difficulty, reps, lapses, state, lastReview, scheduledDays, learningSteps })
+    }
   })
 }
 

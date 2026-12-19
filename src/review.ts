@@ -22,6 +22,23 @@ export class ReviewQueue {
     return this.learning[0]?.id
   }
 
+  /** Copie de l'état, pour annuler une note. */
+  snapshot() {
+    return { pending: [...this.pending], learning: this.learning.map((l) => ({ ...l })), graduated: this.graduated }
+  }
+
+  restore(snap: ReturnType<ReviewQueue['snapshot']>) {
+    this.pending = [...snap.pending]
+    this.learning = snap.learning.map((l) => ({ ...l }))
+    this.graduated = snap.graduated
+  }
+
+  /** Remet une carte en tête de file (après annulation de sa note). */
+  putFirst(id: string) {
+    this.pending = [id, ...this.pending.filter((x) => x !== id)]
+    this.learning = this.learning.filter((l) => l.id !== id)
+  }
+
   get remaining() {
     return this.pending.length + this.learning.length
   }

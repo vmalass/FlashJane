@@ -1,9 +1,10 @@
-import { type Card, type Deck, type Rating, db, logReview } from '../db'
+import { checkAnswer } from '../answer'
+import { type Card, type Deck, type Rating, db, logReview, parseTags, undoReview, updateCard } from '../db'
 import { ReviewQueue, shuffle } from '../review'
 import { formatInterval, previewDue } from '../scheduler'
 import { speak, speechSupported, stopSpeaking } from '../speech'
 import { endOfDay, studyForAll, studyForDeck } from '../study'
-import { app, esc, navigate, plural } from '../ui'
+import { app, esc, navigate, openDialog, plural, toast } from '../ui'
 
 // Deux choix seulement (choix de Victor) : FSRS reçoit « Encore » (1) pour « Je ne savais pas » et « Bien » (3) pour « I'm queen ».
 const BUTTONS: { rating: Rating; label: string; cls: string }[] = [
@@ -45,6 +46,9 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
   let shownAt = 0
   let flipped = false
   let busy = false
+  // Historique de la séance pour « Annuler » : état de la carte et de la file avant chaque note.
+  const history: { logId: string; before: Card; queue: ReturnType<ReviewQueue['snapshot']>; rating: Rating }[] = []
+  const typing = (card: Card) => deckById.get(card.deckId)?.typeAnswer === true
 
   const close = () => {
     stopSpeaking()
@@ -69,7 +73,9 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     app().innerHTML = `
       <main class="review">
         <div class="review-head">
+          <button type="button" class="icon" id="undo" aria-label="Annuler la dernière note" ${history.length ? '' : 'disabled'}>↶</button>
           <span class="review-title">${esc(title)} · ${plural(queue.remaining, 'restante', 'restantes')}</span>
+          <button type="button" class="icon" id="edit" aria-label="Corriger la carte">✎</button>
           <button type="button" class="link" id="finish">Terminer</button>
         </div>
         <div class="card-stage">
@@ -78,15 +84,28 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
             <span class="swipe-hint swipe-again">Je ne savais pas</span>
             <span class="front">${esc(card.front)}${speakBtn('front')}</span>
             <span class="back" hidden>${esc(card.back)}${speakBtn('back')}</span>
-            <span class="hint muted">Touche la carte pour la retourner</span>
+            <span class="verdict" hidden></span>
+            <span class="hint muted">${typing(card) ? 'Tape ta réponse ci-dessous' : 'Touche la carte pour la retourner'}</span>
           </div>
         </div>
         <div class="review-foot" id="foot">
-          <button type="button" id="flip">Afficher la réponse</button>
+          ${typing(card)
+            ? `<form id="type-form" class="type-form">
+                 <input id="typed" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Ta réponse" enterkeyhint="done" />
+                 <button type="submit">Vérifier</button>
+               </form>
+               <button type="button" class="link small-link" id="flip">Je ne sais pas, voir la réponse</button>`
+            : '<button type="button" id="flip">Afficher la réponse</button>'}
         </div>
       </main>`
     // Les notes déjà données sont enregistrées : on peut arrêter à tout moment.
     document.getElementById('finish')!.addEventListener('click', showEnd)
+    document.getElementById('undo')!.addEventListener('click', undo)
+    document.getElementById('edit')!.addEventListener('click', () => editCard(card))
+    document.getElementById('type-form')?.addEventListener('submit', (e) => {
+      e.preventDefault()
+      flip(card, (document.getElementById('typed') as HTMLInputElement).value)
+    })
     const el = document.getElementById('card')!
     el.addEventListener('click', (e) => {
       const target = e.target as HTMLElement
@@ -95,16 +114,17 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
         speak(target.dataset.speak === 'front' ? card.front : card.back, l[target.dataset.speak as 'front' | 'back'])
         return
       }
-      if (!el.dataset.swiped) flip(card)
+      if (!el.dataset.swiped && !typing(card)) flip(card)
     })
     document.getElementById('flip')!.addEventListener('click', () => flip(card))
     setupSwipe(el)
   }
 
-  function flip(card: Card) {
+  function flip(card: Card, typed?: string) {
     if (flipped) return
     flipped = true
     const el = document.getElementById('card')!
+    if (typed !== undefined) showVerdict(el, typed, card.back)
     const reveal = () => {
       el.querySelector<HTMLElement>('.back')!.hidden = false
       el.querySelector<HTMLElement>('.hint')!.hidden = true
@@ -184,12 +204,61 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     busy = true
     stopSpeaking()
     const cardId = queue.current(Date.now())!
-    const updated = await logReview(cardId, rating, Math.round(performance.now() - shownAt))
-    if (updated) byId.set(cardId, updated)
+    const snap = queue.snapshot()
+    const result = await logReview(cardId, rating, Math.round(performance.now() - shownAt))
+    if (result) {
+      byId.set(cardId, result.after)
+      history.push({ logId: result.logId, before: result.before, queue: snap, rating })
+    }
     counts[rating]++
-    queue.answer(cardId, updated?.due ?? Infinity)
+    queue.answer(cardId, result?.after.due ?? Infinity)
     busy = false
     showCard()
+  }
+
+  /** Annule la dernière note : la carte revient à l'écran, dans son état d'avant. */
+  async function undo() {
+    const last = history.pop()
+    if (!last || busy) return
+    busy = true
+    await undoReview(last.logId, last.before)
+    const current = byId.get(last.before.id)!
+    byId.set(last.before.id, { ...current, ...pickSchedule(last.before) })
+    queue.restore(last.queue)
+    queue.putFirst(last.before.id)
+    counts[last.rating]--
+    busy = false
+    toast('Note annulée')
+    showCard()
+  }
+
+  /** Correction rapide du texte sans quitter la séance. */
+  async function editCard(card: Card) {
+    const data = await openDialog<{ front: string; back: string; tags: string[] }>(
+      `<form method="dialog">
+         <h2>Corriger la carte</h2>
+         <label>Recto<textarea name="front" rows="3" required>${esc(card.front)}</textarea></label>
+         <label>Verso<textarea name="back" rows="3" required>${esc(card.back)}</textarea></label>
+         <label>Tags<input name="tags" autocomplete="off" autocapitalize="none" value="${esc(card.tags.join(' '))}" /></label>
+         <div class="dialog-actions">
+           <button type="button" class="secondary" data-cancel>Annuler</button>
+           <button type="submit">Enregistrer</button>
+         </div>
+       </form>`,
+      (form) => {
+        const v = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value
+        if (!v('front').trim() || !v('back').trim()) return null
+        return { front: v('front').trim(), back: v('back').trim(), tags: parseTags(v('tags')) }
+      },
+    )
+    if (!data) return
+    await updateCard(card.id, { ...data, deckId: card.deckId })
+    const updated = { ...card, ...data }
+    byId.set(card.id, updated)
+    toast('Carte corrigée')
+    const wasFlipped = flipped
+    showCard()
+    if (wasFlipped) flip(updated)
   }
 
   function showEnd() {
@@ -205,9 +274,31 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
           ${BUTTONS.map((b) => `<li><span class="dot ${b.cls}"></span>${b.label}<strong>${counts[b.rating]}</strong></li>`).join('')}
         </ul>
         <button type="button" id="done">${deck ? 'Retour au set' : 'Retour à l\'accueil'}</button>
+        ${history.length ? '<button type="button" class="secondary" id="undo-end">↶ Annuler la dernière note</button>' : ''}
       </main>`
     document.getElementById('done')!.addEventListener('click', close)
+    document.getElementById('undo-end')?.addEventListener('click', undo)
   }
 
   showCard()
+}
+
+function pickSchedule(c: Card) {
+  const { due, stability, difficulty, reps, lapses, state, lastReview, scheduledDays, learningSteps } = c
+  return { due, stability, difficulty, reps, lapses, state, lastReview, scheduledDays, learningSteps }
+}
+
+const VERDICTS = {
+  exact: { cls: 'ok', text: '✓ Exact !' },
+  accents: { cls: 'ok', text: '✓ Juste, attention aux accents' },
+  close: { cls: 'close', text: '≈ Presque : une petite faute' },
+  wrong: { cls: 'ko', text: '✗ Pas tout à fait' },
+} as const
+
+function showVerdict(el: HTMLElement, typed: string, expected: string) {
+  const v = VERDICTS[checkAnswer(typed, expected)]
+  const box = el.querySelector<HTMLElement>('.verdict')!
+  box.className = `verdict ${v.cls}`
+  box.innerHTML = `<strong>${v.text}</strong>${typed.trim() ? `<span>Ta réponse : ${esc(typed.trim())}</span>` : ''}`
+  box.hidden = false
 }

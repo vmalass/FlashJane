@@ -20,7 +20,10 @@ export async function renderHome() {
     <main class="screen">
       <div class="home-head">
         <h1>Bonjour</h1>
+        <span class="head-actions">
         ${stats.streak ? `<a href="#/stats" class="streak ${stats.reviewedToday ? '' : 'pending'}" title="Série de jours">🔥 ${stats.streak} j</a>` : ''}
+          ${decks.length ? '<a href="#/search" class="icon-link" aria-label="Rechercher">🔍</a>' : ''}
+        </span>
       </div>
       ${decks.length
         ? `<section class="today">

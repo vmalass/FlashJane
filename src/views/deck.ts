@@ -40,6 +40,9 @@ export async function renderDeck(deckId: string) {
           )
           .join('')}
       </ul>
+      <section class="panel">
+        <label class="check"><input type="checkbox" id="type-answer" ${deck.typeAnswer ? 'checked' : ''} /> Réponse tapée : écrire la réponse au clavier pendant la révision</label>
+      </section>
       ${speechSupported()
         ? `<section class="panel">
             <p class="small-text muted">Lecture à voix haute (🔊 pendant la révision)</p>
@@ -61,6 +64,11 @@ export async function renderDeck(deckId: string) {
       toast('Langue enregistrée')
     }),
   )
+
+  document.getElementById('type-answer')!.addEventListener('change', async (e) => {
+    await db.decks.update(deck.id, { typeAnswer: (e.target as HTMLInputElement).checked })
+    toast('Enregistré')
+  })
 
   document.getElementById('rename')!.addEventListener('click', async () => {
     const name = await askText('Renommer le set', { initial: deck.name, confirm: 'Renommer' })
