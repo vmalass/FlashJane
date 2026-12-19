@@ -129,7 +129,8 @@ textarea { resize: vertical; }
   padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
 }
 .review-head { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-.review-head .link { font-size: 22px; min-width: 44px; }
+.review-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-head .link { min-height: 44px; font-weight: 600; }
 .bristol {
   flex: 1; margin: 12px 0; width: 100%;
   display: flex; flex-direction: column; justify-content: center; gap: 24px;

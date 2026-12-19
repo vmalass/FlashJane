@@ -33,8 +33,8 @@ export async function renderReview(deckId: string) {
     app().innerHTML = `
       <main class="review">
         <div class="review-head">
-          <button type="button" class="link" id="close" aria-label="Quitter la séance">✕</button>
-          <span>${esc(deck!.name)} · ${done + 1} / ${total}</span>
+          <span class="review-title">${esc(deck!.name)} · ${done + 1} / ${total}</span>
+          <button type="button" class="link" id="finish">Terminer</button>
         </div>
         <button type="button" class="bristol" id="card" aria-live="polite">
           <span class="front">${esc(card.front)}</span>
@@ -45,7 +45,8 @@ export async function renderReview(deckId: string) {
           <button type="button" id="flip">Afficher la réponse</button>
         </div>
       </main>`
-    document.getElementById('close')!.addEventListener('click', close)
+    // Les notes déjà données sont enregistrées : on peut arrêter à tout moment.
+    document.getElementById('finish')!.addEventListener('click', showEnd)
     document.getElementById('card')!.addEventListener('click', flip)
     document.getElementById('flip')!.addEventListener('click', flip)
   }
@@ -79,10 +80,13 @@ export async function renderReview(deckId: string) {
 
   function showEnd() {
     const reviewed = counts[1] + counts[2] + counts[3] + counts[4]
+    const { done, total } = queue.progress
     app().innerHTML = `
       <main class="screen end">
         <h1>Séance terminée</h1>
-        <p>${plural(cards.length, 'carte revue', 'cartes revues')}, ${plural(reviewed, 'réponse', 'réponses')} au total.</p>
+        <p>${queue.finished
+          ? `${plural(total, 'carte revue', 'cartes revues')}, ${plural(reviewed, 'réponse', 'réponses')} au total.`
+          : `Arrêtée en cours de route : ${done} / ${total} ${total <= 1 ? 'carte terminée' : 'cartes terminées'}, ${plural(reviewed, 'réponse enregistrée', 'réponses enregistrées')}.`}</p>
         <ul class="tally">
           ${BUTTONS.map((b) => `<li><span class="dot ${b.cls}"></span>${b.label}<strong>${counts[b.rating]}</strong></li>`).join('')}
         </ul>
