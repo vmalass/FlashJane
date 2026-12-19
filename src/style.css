@@ -148,8 +148,9 @@ textarea { resize: vertical; }
 .bristol .back { font-size: 24px; color: var(--link); white-space: pre-wrap; overflow-wrap: anywhere; border-top: 2px dashed var(--line); padding-top: 20px; }
 .bristol .hint { font-size: 15px; }
 .review-foot { min-height: 56px; }
-.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.grade { padding: 14px 4px; min-height: 56px; font-size: 15px; }
+.grades { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.swipe-tip { grid-column: 1 / -1; text-align: center; margin: 0 0 4px; font-size: 14px; }
+.grade { padding: 12px 4px; min-height: 60px; font-size: 18px; }
 .again { background: var(--red); }
 .hard { background: var(--orange); }
 .good { background: var(--blue); }

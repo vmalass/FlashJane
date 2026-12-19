@@ -5,11 +5,10 @@ import { speak, speechSupported, stopSpeaking } from '../speech'
 import { endOfDay, studyForAll, studyForDeck } from '../study'
 import { app, esc, navigate, plural } from '../ui'
 
+// Deux choix seulement (choix de Victor) : FSRS reçoit « Encore » (1) pour Raté et « Bien » (3) pour Su.
 const BUTTONS: { rating: Rating; label: string; cls: string }[] = [
-  { rating: 1, label: 'Encore', cls: 'again' },
-  { rating: 2, label: 'Difficile', cls: 'hard' },
-  { rating: 3, label: 'Bien', cls: 'good' },
-  { rating: 4, label: 'Facile', cls: 'easy' },
+  { rating: 1, label: 'Raté', cls: 'again' },
+  { rating: 3, label: 'Su', cls: 'good' },
 ]
 
 const SWIPE_THRESHOLD = 90 // pixels
@@ -42,6 +41,7 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
     mode === 'ahead' ? Date.now() : endOfDay(Date.now()),
   )
   const counts: Record<Rating, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
+  let hintShown = localStorage.getItem('flashjane:swipe-hint') === '1'
   let shownAt = 0
   let flipped = false
   let busy = false
@@ -74,8 +74,8 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
         </div>
         <div class="card-stage">
           <div class="bristol" id="card" role="button" tabindex="0" aria-live="polite">
-            <span class="swipe-hint swipe-good">Bien</span>
-            <span class="swipe-hint swipe-again">Encore</span>
+            <span class="swipe-hint swipe-good">Su</span>
+            <span class="swipe-hint swipe-again">Raté</span>
             <span class="front">${esc(card.front)}${speakBtn('front')}</span>
             <span class="back" hidden>${esc(card.back)}${speakBtn('back')}</span>
             <span class="hint muted">Touche la carte pour la retourner</span>
@@ -124,12 +124,17 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
       (b) => `<button type="button" class="grade ${b.cls}" data-rating="${b.rating}">
         ${b.label}<small>${formatInterval(next[b.rating] - now)}</small></button>`,
     ).join('')
+    if (!hintShown) {
+      foot.insertAdjacentHTML('afterbegin', '<p class="swipe-tip muted">Astuce : glisse la carte à gauche (raté) ou à droite (su).</p>')
+      localStorage.setItem('flashjane:swipe-hint', '1')
+      hintShown = true
+    }
     foot.querySelectorAll<HTMLButtonElement>('[data-rating]').forEach((btn) =>
       btn.addEventListener('click', () => grade(Number(btn.dataset.rating) as Rating)),
     )
   }
 
-  /** Glisser la carte retournée : à droite = Bien, à gauche = Encore. */
+  /** Glisser la carte retournée : à droite = Su, à gauche = Raté. */
   function setupSwipe(el: HTMLElement) {
     let startX = 0
     let startY = 0
