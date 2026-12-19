@@ -1,4 +1,4 @@
-import { type FlashDB, createCard, createDeck, db, getSettings, saveSettings } from './db'
+import { type FlashDB, createCard, createDeck, db, deleteDeck, getSettings, saveSettings } from './db'
 
 export const DEFAULT_DECK_NAME = 'Expressions françaises'
 
@@ -37,4 +37,28 @@ export async function seedDefaults(database: FlashDB = db) {
     }
     await saveSettings({ seededDefaults: true }, database)
   })
+}
+
+/**
+ * Répare les appareils touchés par l'ancien bug : s'il existe plusieurs sets par défaut
+ * dont les cartes n'ont pas été modifiées, on garde celui qui a le plus de révisions
+ * (le plus ancien en cas d'égalité) et on supprime les autres.
+ * Un set renommé, ou dont les cartes ont été ajoutées ou modifiées, n'est jamais touché.
+ */
+export async function removeDuplicateDefaults(database: FlashDB = db): Promise<number> {
+  const expected = new Set(FRENCH_EXPRESSIONS.map(([f, b]) => `${f}\u0000${b}`))
+  const decks = await database.decks.where('name').equals(DEFAULT_DECK_NAME).sortBy('createdAt')
+  const untouched: { id: string; reviews: number }[] = []
+  for (const deck of decks) {
+    const cards = await database.cards.where('deckId').equals(deck.id).toArray()
+    const same = cards.length === expected.size && cards.every((c) => expected.has(`${c.front}\u0000${c.back}`))
+    if (!same) continue
+    const reviews = await database.reviewLogs.where('cardId').anyOf(cards.map((c) => c.id)).count()
+    untouched.push({ id: deck.id, reviews })
+  }
+  if (untouched.length < 2) return 0
+  const keep = untouched.reduce((best, d) => (d.reviews > best.reviews ? d : best))
+  const remove = untouched.filter((d) => d !== keep)
+  for (const d of remove) await deleteDeck(d.id, database)
+  return remove.length
 }

@@ -135,3 +135,36 @@ describe('set par défaut', () => {
     expect((await db.decks.toArray()).map((d) => d.name)).toEqual(['Perso'])
   })
 })
+
+describe('régression : duplication du set par défaut', () => {
+  it('une écriture de réglage en parallèle ne fait pas perdre le drapeau « déjà ajouté »', async () => {
+    const { seedDefaults } = await import('../src/defaults')
+    // Au démarrage de l'app installée, seedDefaults et la demande de stockage persistant tournent en même temps.
+    await Promise.all([seedDefaults(db), saveSettings({ persistGranted: true }, db)])
+    await seedDefaults(db)
+    expect(await db.decks.count()).toBe(1)
+  })
+})
+
+describe('réparation des doublons', () => {
+  it('garde le set par défaut le plus révisé et ne touche pas aux sets modifiés', async () => {
+    const { removeDuplicateDefaults, FRENCH_EXPRESSIONS, DEFAULT_DECK_NAME } = await import('../src/defaults')
+    const make = async () => {
+      const d = await createDeck(DEFAULT_DECK_NAME, db)
+      const ids = []
+      for (const [front, back] of FRENCH_EXPRESSIONS) ids.push((await createCard({ deckId: d.id, front, back, tags: [] }, db)).id)
+      return { d, ids }
+    }
+    const a = await make()
+    const b = await make()
+    const c = await make()
+    await logReview(b.ids[0], 3, 500, db) // b est le plus révisé
+    const edited = await make()
+    await createCard({ deckId: edited.d.id, front: 'perso', back: 'perso', tags: [] }, db) // modifié : intouchable
+    expect(await removeDuplicateDefaults(db)).toBe(2)
+    const left = (await db.decks.toArray()).map((d) => d.id).sort()
+    expect(left).toEqual([b.d.id, edited.d.id].sort())
+    expect(await db.reviewLogs.count()).toBe(1)
+    void a; void c
+  })
+})

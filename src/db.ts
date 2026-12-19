@@ -167,7 +167,13 @@ export async function getSettings(database = db): Promise<Settings> {
   return (await database.settings.get('settings')) ?? { ...DEFAULT_SETTINGS }
 }
 
+/**
+ * Lecture et écriture dans la même transaction : deux appels simultanés ne peuvent pas
+ * s'écraser mutuellement (cause de la duplication du set par défaut en v0.2.1–0.3.1).
+ */
 export async function saveSettings(patch: Partial<Omit<Settings, 'id'>>, database = db) {
-  const current = await getSettings(database)
-  await database.settings.put({ ...current, ...patch, id: 'settings' })
+  await database.transaction('rw', database.settings, async () => {
+    const current = await getSettings(database)
+    await database.settings.put({ ...current, ...patch, id: 'settings' })
+  })
 }

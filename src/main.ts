@@ -3,7 +3,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { setupDebugConsole } from './debug'
 import { getSettings } from './db'
 import { applyTheme, initTheme } from './theme'
-import { seedDefaults } from './defaults'
+import { removeDuplicateDefaults, seedDefaults } from './defaults'
 import { ensurePersistentStorage, isStandalone } from './storage'
 import { renderCardEdit } from './views/card-edit'
 import { renderDeck } from './views/deck'
@@ -30,6 +30,7 @@ async function route() {
 
 window.addEventListener('hashchange', route)
 seedDefaults()
+  .then(() => removeDuplicateDefaults())
   .catch((err) => console.error('Set par défaut non ajouté', err))
   .finally(route)
 
