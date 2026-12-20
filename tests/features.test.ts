@@ -187,3 +187,41 @@ describe('pays et capitales', async () => {
     expect(checkAnswer('amsterdam', 'Amsterdam (siège du gouvernement : La Haye)')).toBe('exact')
   })
 })
+
+describe('partage d\'un set', async () => {
+  const { buildSharedSet, importSharedSet, parseSharedSet, isSharedSet, setFileName } = await import('../src/share')
+  it('aller-retour : le set revient comme nouveau set, sans progression, cartes inverses recréées', async () => {
+    const db = fresh()
+    const d = await createDeck('Anglais', db)
+    await createCard({ deckId: d.id, front: 'dog', back: 'chien', tags: ['animaux'] }, db, { reverse: true })
+    const plain = await createCard({ deckId: d.id, front: 'cat', back: 'chat', tags: [] }, db)
+    await logReview(plain.id, 3, 1, db)
+    const cards = await db.cards.where('deckId').equals(d.id).toArray()
+    const shared = JSON.parse(JSON.stringify(buildSharedSet(d, cards)))
+    expect(isSharedSet(shared)).toBe(true)
+    expect(shared.cards).toHaveLength(2) // l'inverse n'est pas dupliquée dans le fichier
+    const r = await importSharedSet(parseSharedSet(shared), db)
+    expect(r.name).toBe('Anglais (2)') // nom déjà pris
+    expect(r.count).toBe(3)
+    const imported = await db.cards.where('deckId').equals(r.id).toArray()
+    expect(imported.every((c) => c.state === null)).toBe(true)
+    expect(imported.filter((c) => c.reverseOf)).toHaveLength(1)
+    expect(await db.decks.count()).toBe(2) // rien n'a été remplacé
+    expect(setFileName('Pays et capitales')).toBe('flashjane-set-pays-et-capitales.json')
+  })
+})
+
+describe('cartes mises de côté', () => {
+  it('ne sont plus proposées en révision', async () => {
+    const { setSuspended } = await import('../src/db')
+    const db = fresh()
+    const d = await createDeck('A', db)
+    const a = await createCard({ deckId: d.id, front: 'a', back: 'a', tags: [] }, db)
+    await createCard({ deckId: d.id, front: 'b', back: 'b', tags: [] }, db)
+    await setSuspended(a.id, true, db)
+    const s = await studyForDeck(d.id, Date.now(), db)
+    expect(s.fresh.map((c) => c.front)).toEqual(['b'])
+    await setSuspended(a.id, false, db)
+    expect((await studyForDeck(d.id, Date.now(), db)).fresh).toHaveLength(2)
+  })
+})

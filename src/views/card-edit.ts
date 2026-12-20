@@ -1,4 +1,4 @@
-import { type Card, createCard, db, deleteCard, findReverse, parseTags, updateCard } from '../db'
+import { type Card, createCard, db, deleteCard, findReverse, parseTags, setSuspended, updateCard } from '../db'
 
 const REVERSE_KEY = 'flashjane:reverse'
 import { app, confirmDialog, esc, navigate, toast } from '../ui'
@@ -44,7 +44,8 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
           ? `<label class="check"><input type="checkbox" name="reverse" ${reverseOn ? 'checked' : ''} /> Créer aussi la carte inverse (verso → recto)</label>`
           : sibling ? '<p class="muted small-text">Cette carte a une carte inverse : elle sera modifiée en même temps.</p>' : ''}
         <button type="submit">${isNew ? 'Enregistrer et suivante' : 'Enregistrer'}</button>
-        ${isNew ? '' : '<button type="button" class="secondary danger-text" id="delete">Supprimer la carte</button>'}
+        ${isNew ? '' : `<button type="button" class="secondary" id="suspend">${card!.suspended ? '▶ Remettre en révision' : '⏸ Mettre de côté'}</button>
+        <button type="button" class="secondary danger-text" id="delete">Supprimer la carte</button>`}
       </form>
     </main>
   `
@@ -78,6 +79,13 @@ export async function renderCardEdit(cardId: string | null, presetDeckId: string
       field('back').value = ''
       field('front').focus()
     }
+  })
+
+  document.getElementById('suspend')?.addEventListener('click', async () => {
+    if (!card) return
+    await setSuspended(card.id, !card.suspended)
+    toast(card.suspended ? 'Carte remise en révision' : 'Carte mise de côté')
+    backTo()
   })
 
   document.getElementById('delete')?.addEventListener('click', async () => {

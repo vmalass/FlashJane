@@ -4,7 +4,8 @@ import { csvToCards, decodeText } from '../csv'
 import { DEFAULT_NEW_PER_DAY } from '../study'
 import { applyTheme } from '../theme'
 import { ensurePersistentStorage, isStandalone } from '../storage'
-import { app, confirmDialog, esc, navigate, openDialog, plural, tabBar, toast } from '../ui'
+import { app, confirmDialog, esc, navigate, openDialog, plural, shareFile, tabBar, toast } from '../ui'
+import { importSharedSet, isSharedSet, parseSharedSet } from '../share'
 
 function formatAgo(ts: number | null) {
   if (!ts) return 'jamais'
@@ -43,7 +44,7 @@ export async function renderSettings() {
       </section>
       <div class="actions">
         <button type="button" id="export">Exporter mes cartes (JSON)</button>
-        <button type="button" class="secondary" id="import">Importer une sauvegarde</button>
+        <button type="button" class="secondary" id="import">Importer une sauvegarde ou un set</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden />
         <button type="button" class="secondary" id="import-csv">Importer un CSV</button>
         <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden />
@@ -92,28 +93,35 @@ async function exportBackup() {
   const file = new File([JSON.stringify(backup, null, 2)], backupFileName(now), { type: 'application/json' })
 
   // Sur iPhone, la feuille de partage permet « Enregistrer dans Fichiers » (iCloud Drive inclus).
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-    } catch (err) {
-      if ((err as DOMException).name === 'AbortError') return // partage annulé : rien n'est enregistré
-      throw err
-    }
-  } else {
-    const url = URL.createObjectURL(file)
-    const a = Object.assign(document.createElement('a'), { href: url, download: file.name })
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  }
+  if (!(await shareFile(file))) return // partage annulé : rien n'est enregistré
   await saveSettings({ lastExportAt: now.getTime() })
   toast('Sauvegarde exportée')
   renderSettings()
 }
 
 async function importBackup(file: File) {
+  const text = await file.text()
+  // Un fichier « set partagé » s'ajoute comme nouveau set, sans rien remplacer.
+  let data: unknown = null
+  try {
+    data = JSON.parse(text)
+  } catch {
+    /* parseBackup donnera le message d'erreur */
+  }
+  if (isSharedSet(data)) {
+    try {
+      const set = parseSharedSet(data)
+      const r = await importSharedSet(set)
+      toast(`Set « ${r.name} » ajouté : ${plural(r.count, 'carte', 'cartes')}`)
+      return navigate(`#/deck/${r.id}`)
+    } catch (err) {
+      if (err instanceof BackupError) return void toast(err.message)
+      throw err
+    }
+  }
   let backup
   try {
-    backup = parseBackup(await file.text())
+    backup = parseBackup(text)
   } catch (err) {
     if (err instanceof BackupError) return void toast(err.message)
     throw err

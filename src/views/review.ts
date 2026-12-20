@@ -1,5 +1,5 @@
 import { checkAnswer } from '../answer'
-import { type Card, type Deck, type Rating, db, logReview, parseTags, undoReview, updateCard } from '../db'
+import { type Card, type Deck, type Rating, db, logReview, parseTags, setSuspended, undoReview, updateCard } from '../db'
 import { ReviewQueue, shuffle } from '../review'
 import { isNew } from '../scheduler'
 import { speak, speechSupported, stopSpeaking } from '../speech'
@@ -28,7 +28,7 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
 
   let cards: Card[]
   if (mode === 'ahead' && deck) {
-    cards = await db.cards.where('deckId').equals(deckId).toArray()
+    cards = (await db.cards.where('deckId').equals(deckId).toArray()).filter((c) => !c.suspended)
   } else {
     const s = deck ? await studyForDeck(deckId) : await studyForAll()
     cards = [...s.due, ...s.fresh]
@@ -246,24 +246,32 @@ export async function renderReview(deckId: string, mode: 'today' | 'ahead' = 'to
 
   /** Correction rapide du texte sans quitter la séance. */
   async function editCard(card: Card) {
-    const data = await openDialog<{ front: string; back: string; tags: string[] }>(
+    const data = await openDialog<{ front: string; back: string; tags: string[] } | 'suspend'>(
       `<form method="dialog">
          <h2>Corriger la carte</h2>
          <label>Recto<textarea name="front" rows="3" required>${esc(card.front)}</textarea></label>
          <label>Verso<textarea name="back" rows="3" required>${esc(card.back)}</textarea></label>
          <label>Tags<input name="tags" autocomplete="off" autocapitalize="none" value="${esc(card.tags.join(' '))}" /></label>
+         <button type="submit" class="secondary" value="suspend">⏸ Mettre de côté (ne plus réviser)</button>
          <div class="dialog-actions">
            <button type="button" class="secondary" data-cancel>Annuler</button>
-           <button type="submit">Enregistrer</button>
+           <button type="submit" value="save">Enregistrer</button>
          </div>
        </form>`,
-      (form) => {
+      (form, submitter) => {
+        if (submitter?.value === 'suspend') return 'suspend'
         const v = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value
         if (!v('front').trim() || !v('back').trim()) return null
         return { front: v('front').trim(), back: v('back').trim(), tags: parseTags(v('tags')) }
       },
     )
     if (!data) return
+    if (data === 'suspend') {
+      await setSuspended(card.id, true)
+      queue.remove(card.id)
+      toast('Carte mise de côté')
+      return showCard()
+    }
     await updateCard(card.id, { ...data, deckId: card.deckId })
     const updated = { ...card, ...data }
     byId.set(card.id, updated)

@@ -38,7 +38,7 @@ export interface DeckStudy {
 export async function studyForDeck(deckId: string, now = Date.now(), database: FlashDB = db): Promise<DeckStudy> {
   const settings = await getSettings(database)
   const limit = settings.newPerDay ?? DEFAULT_NEW_PER_DAY
-  const cards = await database.cards.where('deckId').equals(deckId).toArray()
+  const cards = (await database.cards.where('deckId').equals(deckId).toArray()).filter((c) => !c.suspended)
   const end = endOfDay(now)
   const due = cards.filter((c) => !isNew(c) && (c.due ?? 0) <= end).sort((a, b) => (a.due ?? 0) - (b.due ?? 0))
   const allowed = Math.max(0, limit - (await newIntroducedToday(cards, now, database)))

@@ -37,6 +37,12 @@ export class ReviewQueue {
     this.last = snap.last
   }
 
+  /** Retire une carte de la séance sans la noter (mise de côté). */
+  remove(id: string) {
+    this.pending = this.pending.filter((x) => x !== id)
+    this.learning = this.learning.filter((l) => l.id !== id)
+  }
+
   /** Remet une carte en tête de file (après annulation de sa note). */
   putFirst(id: string) {
     if (this.last === id) this.last = undefined

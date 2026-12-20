@@ -24,6 +24,24 @@ export function tabBar(active: 'decks' | 'stats' | 'settings') {
     </nav>`
 }
 
+/** Feuille de partage iOS (« Enregistrer dans Fichiers », AirDrop, Messages…), ou téléchargement ailleurs. Renvoie false si annulé. */
+export async function shareFile(file: File): Promise<boolean> {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+    } catch (err) {
+      if ((err as DOMException).name === 'AbortError') return false
+      throw err
+    }
+  } else {
+    const url = URL.createObjectURL(file)
+    const a = Object.assign(document.createElement('a'), { href: url, download: file.name })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+  return true
+}
+
 let toastTimer: number | undefined
 export function toast(message: string) {
   let el = document.getElementById('toast')
@@ -75,7 +93,10 @@ export async function confirmDialog(title: string, message: string, confirmLabel
   return r === true
 }
 
-export function openDialog<T>(inner: string, onSubmit: (form: HTMLFormElement) => T | null): Promise<T | null> {
+export function openDialog<T>(
+  inner: string,
+  onSubmit: (form: HTMLFormElement, submitter: HTMLButtonElement | null) => T | null,
+): Promise<T | null> {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog')
     dialog.className = 'dialog'
@@ -83,8 +104,8 @@ export function openDialog<T>(inner: string, onSubmit: (form: HTMLFormElement) =
     document.body.append(dialog)
     const form = dialog.querySelector('form')!
     let result: T | null = null
-    form.addEventListener('submit', () => {
-      result = onSubmit(form)
+    form.addEventListener('submit', (e) => {
+      result = onSubmit(form, (e as SubmitEvent).submitter as HTMLButtonElement | null)
     })
     dialog.querySelector('[data-cancel]')!.addEventListener('click', () => dialog.close())
     dialog.addEventListener('close', () => {

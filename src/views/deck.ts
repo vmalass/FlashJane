@@ -2,7 +2,8 @@ import { db, deleteDeck, renameDeck } from '../db'
 import { formatInterval, isNew } from '../scheduler'
 import { LANGS, speechSupported } from '../speech'
 import { studyForDeck } from '../study'
-import { app, askText, confirmDialog, esc, navigate, plural, tabBar, toast } from '../ui'
+import { buildSharedSet, setFileName } from '../share'
+import { app, askText, confirmDialog, esc, navigate, plural, shareFile, tabBar, toast } from '../ui'
 
 function segmented(name: string, options: [string, string][], value: string) {
   return `<div class="segmented" role="radiogroup">${options
@@ -16,6 +17,7 @@ export async function renderDeck(deckId: string) {
   const cards = await db.cards.where('deckId').equals(deckId).sortBy('createdAt')
   const study = await studyForDeck(deckId)
   const todo = study.due.length + study.fresh.length
+  const suspendedCount = cards.filter((c) => c.suspended).length
   const now = Date.now()
   const langSelect = (name: string, value: string) =>
     `<select name="${name}">${LANGS.map((l) => `<option value="${l.code}" ${l.code === value ? 'selected' : ''}>${l.label}</option>`).join('')}</select>`
@@ -24,7 +26,7 @@ export async function renderDeck(deckId: string) {
     <main class="screen">
       <a class="back" href="#/">‹ Sets</a>
       <h1>${esc(deck.name)}</h1>
-      <p class="muted">${plural(cards.length, 'carte', 'cartes')} · ${study.due.length} à revoir · ${plural(study.fresh.length, 'nouvelle', 'nouvelles')} aujourd'hui</p>
+      <p class="muted">${plural(cards.length, 'carte', 'cartes')} · ${study.due.length} à revoir · ${plural(study.fresh.length, 'nouvelle', 'nouvelles')} aujourd'hui${suspendedCount ? ` · ${suspendedCount} de côté` : ''}</p>
       <div class="actions">
         ${todo
           ? `<a class="button" href="#/review/${esc(deck.id)}">Réviser (${todo})</a>`
@@ -53,7 +55,7 @@ export async function renderDeck(deckId: string) {
           <li><a class="row card-row" href="#/card/${esc(c.id)}">
             <span class="row-title">${c.reverseOf ? '<span class="tag">inverse</span>' : ''}${esc(c.front)}</span>
             <span class="muted">${esc(c.back)}</span>
-            <small class="muted">${isNew(c) ? 'Nouvelle' : c.due! <= now ? 'À revoir' : `Dans ${formatInterval(c.due! - now)}`}</small>
+            <small class="muted">${c.suspended ? '⏸ Mise de côté' : isNew(c) ? 'Nouvelle' : c.due! <= now ? 'À revoir' : `Dans ${formatInterval(c.due! - now)}`}</small>
           </a></li>`,
           )
           .join('')}
@@ -66,6 +68,7 @@ export async function renderDeck(deckId: string) {
           </section>`
         : ''}
       <div class="actions">
+        <button type="button" class="secondary" id="share">Partager ce set (fichier)</button>
         <button type="button" class="secondary" id="rename">Renommer le set</button>
         <button type="button" class="secondary danger-text" id="delete">Supprimer le set</button>
       </div>
@@ -91,6 +94,12 @@ export async function renderDeck(deckId: string) {
   document.getElementById('type-answer')?.addEventListener('change', async (e) => {
     await db.decks.update(deck.id, { typeAnswer: (e.target as HTMLInputElement).checked })
     toast('Enregistré')
+  })
+
+  document.getElementById('share')!.addEventListener('click', async () => {
+    const set = buildSharedSet(deck, cards)
+    const file = new File([JSON.stringify(set, null, 2)], setFileName(deck.name), { type: 'application/json' })
+    if (await shareFile(file)) toast('Set partagé')
   })
 
   document.getElementById('rename')!.addEventListener('click', async () => {

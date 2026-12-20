@@ -41,6 +41,8 @@ export interface Card {
   learningSteps?: number
   /** Carte inverse générée automatiquement : id de la carte d'origine. */
   reverseOf?: string
+  /** Mise de côté : n'apparaît plus en révision, sans être supprimée. */
+  suspended?: boolean
 }
 
 export interface ReviewLog {
@@ -187,6 +189,10 @@ export async function updateCard(id: string, data: CardInput, database = db) {
     const sibling = await findReverse(card, database)
     if (sibling) await database.cards.update(sibling.id, { ...clean, front: clean.back, back: clean.front })
   })
+}
+
+export async function setSuspended(id: string, suspended: boolean, database = db) {
+  await database.cards.update(id, { suspended })
 }
 
 export async function deleteCard(id: string, database = db) {

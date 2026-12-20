@@ -43,7 +43,7 @@ export function computeStats(logs: ReviewLog[], cards: Card[], now = Date.now())
   const successRate = recent.length ? recent.filter((l) => l.rating > 1).length / recent.length : null
 
   const tomorrowEnd = addDays(today, 2) - 1
-  const dueTomorrow = cards.filter((c) => c.due !== null && c.state !== 0 && c.due <= tomorrowEnd && c.due >= addDays(today, 1)).length
+  const dueTomorrow = cards.filter((c) => !c.suspended && c.due !== null && c.state !== 0 && c.due <= tomorrowEnd && c.due >= addDays(today, 1)).length
 
   return {
     streak,
